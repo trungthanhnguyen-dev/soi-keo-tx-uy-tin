@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 function HitBadge({ hit }: { hit: boolean | null }) {
   if (hit === true) {
     return (
-      <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-pitch-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-pitch)]">
+      <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-medium text-[var(--accent-home)]">
         <Check className="h-3 w-3" aria-hidden="true" />
         <span>Đúng</span>
       </span>

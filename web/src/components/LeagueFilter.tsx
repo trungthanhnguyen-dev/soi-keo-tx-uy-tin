@@ -19,10 +19,10 @@ export function LeagueFilter({ activeLeague }: LeagueFilterProps) {
       <Link
         href="/"
         aria-current={!activeLeague ? "page" : undefined}
-        className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color] duration-150 ${
+        className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ${
           !activeLeague
-            ? "border-[var(--accent-pitch)] bg-[var(--accent-pitch)] text-white"
-            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            ? "reef-gradient-fill border-transparent text-white shadow-xs"
+            : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
         }`}
       >
         Tất cả
@@ -35,10 +35,10 @@ export function LeagueFilter({ activeLeague }: LeagueFilterProps) {
             key={code}
             href={`/?league=${code}`}
             aria-current={isActive ? "page" : undefined}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color] duration-150 ${
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ${
               isActive
-                ? "border-[var(--accent-pitch)] bg-[var(--accent-pitch)] text-white"
-                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                ? "reef-gradient-fill border-transparent text-white shadow-xs"
+                : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
             }`}
           >
             {LEAGUE_SHORT_LABELS[code]}

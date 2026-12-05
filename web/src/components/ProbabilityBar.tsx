@@ -39,7 +39,7 @@ export function ProbabilityBar({
       >
         <div
           style={{ width: `${homeFlex}%` }}
-          className="bg-[var(--accent-pitch)]"
+          className="reef-home-bar"
         />
         <div
           style={{ width: `${drawFlex}%` }}
@@ -55,7 +55,7 @@ export function ProbabilityBar({
         <div className="flex items-center gap-1.5">
           <span
             aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-pitch)]"
+            className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-home)]"
           />
           <span className="text-[var(--ink-muted)]">1</span>
           <span className="font-semibold text-[var(--ink-primary)]">

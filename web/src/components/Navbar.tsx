@@ -13,7 +13,8 @@ export function Navbar() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 backdrop-blur-md">
+      <div aria-hidden="true" className="reef-gradient-ribbon h-1 w-full" />
       <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
@@ -21,7 +22,7 @@ export function Navbar() {
         >
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent-pitch)] text-xs font-bold text-white"
+            className="reef-gradient-fill flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white shadow-xs"
           >
             TX
           </span>

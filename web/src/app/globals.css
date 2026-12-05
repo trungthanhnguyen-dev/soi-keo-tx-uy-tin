@@ -1,23 +1,60 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #f5f5f2;
+  /* Reef 4-stop palette (#015C88 -> #02C4A1 -> #91E0F7 -> #F0C0FD) */
+  --reef-deep: #015c88;
+  --reef-mint: #02c4a1;
+  --reef-sky: #91e0f7;
+  --reef-lilac: #f0c0fd;
+
+  --gradient-reef: linear-gradient(135deg, #015c88 0%, #029e82 55%, #02c4a1 100%);
+  --gradient-reef-bar: linear-gradient(
+    90deg,
+    #015c88 0%,
+    #02c4a1 33%,
+    #91e0f7 67%,
+    #f0c0fd 100%
+  );
+  --gradient-home-bar: linear-gradient(90deg, #029e82 0%, #02c4a1 100%);
+  --gradient-reef-paper:
+    radial-gradient(
+      ellipse 72% 400px at 14% -40px,
+      rgba(2, 196, 161, 0.14),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 64% 380px at 82% -30px,
+      rgba(145, 224, 247, 0.28),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 46% 320px at 96% 90px,
+      rgba(240, 192, 253, 0.24),
+      transparent 58%
+    );
+
+  /* Surface & ink tokens */
+  --bg-page: #f6fafb;
   --bg-surface: #ffffff;
-  --bg-subtle: #edede8;
-  --border-subtle: #e2e2db;
-  --border-strong: #c8c8be;
-  --ink-primary: #141815;
-  --ink-secondary: #4e5650;
-  --ink-muted: #6e7670;
-  --accent-pitch: #0f6e43;
-  --accent-pitch-soft: #e6f4ec;
-  --accent-draw: #647068;
-  --accent-away: #26547c;
-  --accent-away-soft: #e9f0f6;
+  --bg-subtle: #edf5f7;
+  --border-subtle: #dce9ee;
+  --border-strong: #8ec9db;
+  --ink-primary: #0d212c;
+  --ink-secondary: #3f5b69;
+  --ink-muted: #567382;
+
+  /* Semantic tokens */
+  --accent-pitch: #015c88;
+  --accent-pitch-soft: #e3f4f9;
+  --accent-home: #028f76;
+  --accent-hit-soft: #e0f9f3;
+  --accent-draw: #8fa6b2;
+  --accent-away: #015c88;
+  --accent-away-soft: #e4f1f8;
   --accent-warn: #9a5b13;
-  --accent-warn-soft: #fbf3e4;
-  --accent-miss: #b23a3a;
-  --accent-miss-soft: #fbecec;
+  --accent-warn-soft: #fdf4e3;
+  --accent-miss: #b8324b;
+  --accent-miss-soft: #fdecf0;
 }
 
 html,
@@ -28,6 +65,24 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image: var(--gradient-reef-paper);
+  background-repeat: no-repeat;
+  background-size: 100% 520px;
+}
+
+.reef-gradient-fill {
+  background-image: var(--gradient-reef);
+}
+
+.reef-gradient-ribbon {
+  background-image: var(--gradient-reef-bar);
+}
+
+.reef-home-bar {
+  background-image: var(--gradient-home-bar);
 }
 
 a:focus-visible,

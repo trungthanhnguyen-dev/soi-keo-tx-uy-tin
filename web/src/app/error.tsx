@@ -29,7 +29,7 @@ export default function GlobalError({ error, reset }: ErrorPageProps) {
       <button
         type="button"
         onClick={() => reset()}
-        className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-pitch)] px-4 py-2 text-sm font-medium text-white transition-[opacity] duration-150 hover:opacity-90"
+        className="reef-gradient-fill mt-5 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-white shadow-xs transition-[opacity] duration-150 hover:opacity-90"
       >
         <RefreshCw className="h-4 w-4" aria-hidden="true" />
         <span>Thử tải lại</span>

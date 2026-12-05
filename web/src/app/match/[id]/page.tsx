@@ -122,7 +122,9 @@ export default async function MatchDetailPage({
       </div>
 
       {/* Match Header */}
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+      <section className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div aria-hidden="true" className="reef-gradient-ribbon h-1.5 w-full" />
+        <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[var(--ink-secondary)]">
           <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-primary)] tabular-nums">
             <Clock className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
@@ -178,6 +180,7 @@ export default async function MatchDetailPage({
             </span>
           </div>
         )}
+        </div>
       </section>
 
       {!prediction ? (
@@ -383,7 +386,7 @@ export default async function MatchDetailPage({
             </div>
 
             {prediction.is_locked && (
-              <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-pitch)]">
+              <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-home)]">
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Đã khóa trước giờ bóng lăn</span>
               </span>
