@@ -24,7 +24,7 @@ function TeamCrest({ name, src }: { name: string; src: string | null }) {
         alt=""
         width={22}
         height={22}
-        loading="lazy"
+        decoding="async"
         className="h-5 w-5 shrink-0 object-contain"
       />
     );

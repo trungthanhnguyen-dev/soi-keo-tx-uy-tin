@@ -18,6 +18,7 @@ export function Navbar() {
       <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
+          aria-label="Soi Kèo TX Uy Tín, trang chủ"
           className="flex min-w-0 items-center gap-2 text-[var(--ink-primary)] sm:gap-2.5"
         >
           <span

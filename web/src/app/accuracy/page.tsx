@@ -19,7 +19,7 @@ import { LEAGUE_SHORT_LABELS } from "@/lib/types";
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "Độ chính xác mô hình — Soi Kèo TX Uy Tín",
+  title: "Độ chính xác mô hình | Soi Kèo TX Uy Tín",
   description:
     "Thống kê tỉ lệ đoán đúng 1X2, Tài/Xỉu 2.5, BTTS và điểm Brier trung bình trên các trận đã kết thúc.",
 };
@@ -41,7 +41,7 @@ function HitBadge({ hit }: { hit: boolean | null }) {
       </span>
     );
   }
-  return <span className="text-xs text-[var(--ink-muted)]">—</span>;
+  return <span className="text-xs text-[var(--ink-muted)]">Chưa chấm</span>;
 }
 
 export default async function AccuracyPage() {
@@ -120,7 +120,7 @@ export default async function AccuracyPage() {
               index === summaryCards.length - 1 ? "col-span-2 sm:col-span-1" : ""
             }`}
           >
-            <p className="text-xs font-medium text-[var(--ink-secondary)]">
+            <p className="whitespace-nowrap text-xs font-medium text-[var(--ink-secondary)]">
               {card.label}
             </p>
             <p className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--ink-primary)] tabular-nums">
@@ -177,7 +177,7 @@ export default async function AccuracyPage() {
                 const scoreText =
                   match.home_goals != null && match.away_goals != null
                     ? `${match.home_goals} - ${match.away_goals}`
-                    : "—";
+                    : "Chưa có";
 
                 return (
                   <div key={prediction.id} className="space-y-2.5 p-4">
@@ -275,7 +275,7 @@ export default async function AccuracyPage() {
                     const scoreText =
                       match.home_goals != null && match.away_goals != null
                         ? `${match.home_goals} - ${match.away_goals}`
-                        : "—";
+                        : "Chưa có";
 
                     return (
                       <tr

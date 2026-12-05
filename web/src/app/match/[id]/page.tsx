@@ -33,16 +33,16 @@ export async function generateMetadata({
   const { id } = await params;
   const matchId = parseMatchId(id);
   if (!matchId) {
-    return { title: "Không tìm thấy trận đấu — Soi Kèo TX Uy Tín" };
+    return { title: "Không tìm thấy trận đấu | Soi Kèo TX Uy Tín" };
   }
 
   const match = await getMatchDetail(matchId);
   if (!match) {
-    return { title: "Không tìm thấy trận đấu — Soi Kèo TX Uy Tín" };
+    return { title: "Không tìm thấy trận đấu | Soi Kèo TX Uy Tín" };
   }
 
   return {
-    title: `${match.home_team_name} vs ${match.away_team_name} — Soi Kèo TX Uy Tín`,
+    title: `${match.home_team_name} vs ${match.away_team_name} | Soi Kèo TX Uy Tín`,
     description: `Xác suất 1X2, Tài/Xỉu, BTTS, Top 6 tỉ số và Fair Odds trận ${match.home_team_name} gặp ${match.away_team_name}.`,
   };
 }

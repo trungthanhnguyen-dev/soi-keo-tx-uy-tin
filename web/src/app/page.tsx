@@ -31,8 +31,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </h1>
           <p className="text-sm text-[var(--ink-secondary)]">
             {activeLeague
-              ? `Đang lọc giải ${LEAGUE_DISPLAY_NAMES[activeLeague]} — giờ hiển thị theo Việt Nam (UTC+7).`
-              : "Top 5 giải vô địch châu Âu — xác suất tính từ cùng một ma trận tỉ số, giờ Việt Nam (UTC+7)."}
+              ? `Đang lọc giải ${LEAGUE_DISPLAY_NAMES[activeLeague]}, giờ hiển thị theo Việt Nam (UTC+7).`
+              : "Top 5 giải vô địch châu Âu. Xác suất suy ra từ cùng một ma trận tỉ số, giờ Việt Nam (UTC+7)."}
           </p>
         </div>
 
