@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  complementProb,
+  formatBrier,
   formatExpectedGoals,
   formatFairOdds,
   formatPercent,
   formatVietnamDateGroup,
   formatVietnamDateTime,
   formatVietnamTime,
+  getTop1x2Pick,
 } from "@/lib/format";
 
 describe("formatPercent", () => {
@@ -75,5 +78,35 @@ describe("formatExpectedGoals", () => {
     expect(formatExpectedGoals(null)).toBe("—");
     expect(formatExpectedGoals(Number.NaN)).toBe("—");
     expect(formatExpectedGoals(-1)).toBe("—");
+  });
+});
+
+describe("complementProb, formatBrier, and getTop1x2Pick", () => {
+  it("computes clamped complement probability safely", () => {
+    expect(complementProb(0.58)).toBeCloseTo(0.42, 6);
+    expect(complementProb(1)).toBe(0);
+    expect(complementProb(0)).toBe(1);
+    expect(complementProb(null)).toBeNull();
+    expect(complementProb(1.2)).toBeNull();
+  });
+
+  it("formats Brier scores to 3 decimals and rejects invalid values", () => {
+    expect(formatBrier(0.245)).toBe("0.245");
+    expect(formatBrier(0.8168)).toBe("0.817");
+    expect(formatBrier(null)).toBe("—");
+    expect(formatBrier(Number.NaN)).toBe("—");
+    expect(formatBrier(-0.1)).toBe("—");
+  });
+
+  it("identifies the highest probability 1X2 pick", () => {
+    expect(
+      getTop1x2Pick({ prob_home: 0.6, prob_draw: 0.25, prob_away: 0.15 })
+    ).toEqual({ code: "H", label: "Chủ", prob: 0.6 });
+    expect(
+      getTop1x2Pick({ prob_home: 0.25, prob_draw: 0.45, prob_away: 0.3 })
+    ).toEqual({ code: "D", label: "Hòa", prob: 0.45 });
+    expect(
+      getTop1x2Pick({ prob_home: 0.2, prob_draw: 0.25, prob_away: 0.55 })
+    ).toEqual({ code: "A", label: "Khách", prob: 0.55 });
   });
 });

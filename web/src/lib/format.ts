@@ -90,3 +90,33 @@ export function formatExpectedGoals(xg: number | null | undefined): string {
   }
   return xg.toFixed(2);
 }
+
+export function complementProb(
+  prob: number | null | undefined
+): number | null {
+  if (prob == null || !Number.isFinite(prob) || prob < 0 || prob > 1) {
+    return null;
+  }
+  return Math.min(1, Math.max(0, 1 - prob));
+}
+
+export function formatBrier(score: number | null | undefined): string {
+  if (score == null || !Number.isFinite(score) || score < 0) {
+    return "—";
+  }
+  return score.toFixed(3);
+}
+
+export function getTop1x2Pick(pred: {
+  prob_home: number;
+  prob_draw: number;
+  prob_away: number;
+}): { code: "H" | "D" | "A"; label: string; prob: number } {
+  if (pred.prob_home >= pred.prob_draw && pred.prob_home >= pred.prob_away) {
+    return { code: "H", label: "Chủ", prob: pred.prob_home };
+  }
+  if (pred.prob_draw >= pred.prob_home && pred.prob_draw >= pred.prob_away) {
+    return { code: "D", label: "Hòa", prob: pred.prob_draw };
+  }
+  return { code: "A", label: "Khách", prob: pred.prob_away };
+}
