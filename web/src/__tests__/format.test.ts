@@ -8,6 +8,7 @@ import {
   formatVietnamDateGroup,
   formatVietnamDateTime,
   formatVietnamTime,
+  getBinaryPick,
   getTop1x2Pick,
 } from "@/lib/format";
 
@@ -108,5 +109,24 @@ describe("complementProb, formatBrier, and getTop1x2Pick", () => {
     expect(
       getTop1x2Pick({ prob_home: 0.2, prob_draw: 0.25, prob_away: 0.55 })
     ).toEqual({ code: "A", label: "Khách", prob: 0.55 });
+  });
+
+  it("derives the favored side and probability for binary O/U and BTTS markets", () => {
+    expect(getBinaryPick(0.58, "Tài", "Xỉu")).toEqual({
+      label: "Tài",
+      prob: 0.58,
+    });
+    const underPick = getBinaryPick(0.46, "Tài", "Xỉu");
+    expect(underPick.label).toBe("Xỉu");
+    expect(underPick.prob).toBeCloseTo(0.54, 6);
+
+    const bttsNoPick = getBinaryPick(0.35, "Có", "Không");
+    expect(bttsNoPick.label).toBe("Không");
+    expect(bttsNoPick.prob).toBeCloseTo(0.65, 6);
+
+    expect(getBinaryPick(0.5, "Có", "Không")).toEqual({
+      label: "Có",
+      prob: 0.5,
+    });
   });
 });

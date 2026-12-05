@@ -120,3 +120,22 @@ export function getTop1x2Pick(pred: {
   }
   return { code: "A", label: "Khách", prob: pred.prob_away };
 }
+
+export function getBinaryPick(
+  probPositive: number | null | undefined,
+  positiveLabel: string,
+  negativeLabel: string
+): { label: string; prob: number | null } {
+  if (
+    probPositive == null ||
+    !Number.isFinite(probPositive) ||
+    probPositive < 0 ||
+    probPositive > 1
+  ) {
+    return { label: positiveLabel, prob: null };
+  }
+  if (probPositive >= 0.5) {
+    return { label: positiveLabel, prob: probPositive };
+  }
+  return { label: negativeLabel, prob: complementProb(probPositive) };
+}

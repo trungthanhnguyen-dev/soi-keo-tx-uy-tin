@@ -17,7 +17,7 @@ export function Navbar() {
       <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
-          className="flex min-w-0 items-center gap-2.5 text-[var(--ink-primary)]"
+          className="flex min-w-0 items-center gap-2 text-[var(--ink-primary)] sm:gap-2.5"
         >
           <span
             aria-hidden="true"
@@ -30,7 +30,10 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav aria-label="Điều hướng chính" className="flex items-center gap-1">
+        <nav
+          aria-label="Điều hướng chính"
+          className="flex shrink-0 items-center gap-1"
+        >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -43,13 +46,13 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-[background-color,color] duration-150 ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-[background-color,color] duration-150 sm:gap-1.5 sm:px-3 sm:text-sm ${
                   isActive
                     ? "bg-[var(--accent-pitch-soft)] text-[var(--accent-pitch)]"
                     : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
                 <span>{item.label}</span>
               </Link>
             );

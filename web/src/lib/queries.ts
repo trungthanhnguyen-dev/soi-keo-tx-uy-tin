@@ -12,13 +12,32 @@ import {
   type TopScore,
 } from "@/lib/types";
 
+const UPCOMING_GRACE_MS = 2 * 60 * 60 * 1000;
+const UPCOMING_MATCH_LIMIT = 100;
+const ACCURACY_PAGE_SIZE = 1000;
+const ACCURACY_MAX_PAGES = 50;
+
+const EVALUATED_HISTORY_SELECT =
+  "id, match_id, model_version, is_current, is_locked, calculated_at, expected_home_goals, expected_away_goals, prob_home, prob_draw, prob_away, prob_over_15, prob_over_25, prob_over_35, prob_btts_yes, actual_outcome, brier_1x2, hit_1x2, hit_over_25, hit_btts, evaluated_at, match:matches(id, league_code, season, matchday, utc_date, status, home_team_id, home_team_name, home_team_crest, away_team_id, away_team_name, away_team_crest, home_goals, away_goals, updated_at, league:leagues(code, name, country, emblem_url))";
+
 interface RawMatchWithJoins extends MatchRow {
   league?: League | League[] | null;
   predictions?: Prediction[] | null;
 }
 
-interface RawEvaluatedPredictionRow extends Prediction {
-  match?: (MatchRow & { league?: League | League[] | null }) | (MatchRow & { league?: League | League[] | null })[] | null;
+interface RawEvaluatedPredictionRow extends Omit<Prediction, "top_scores"> {
+  top_scores?: TopScore[] | null;
+  match?:
+    | (MatchRow & { league?: League | League[] | null })
+    | (MatchRow & { league?: League | League[] | null })[]
+    | null;
+}
+
+interface MetricProjectionRow {
+  hit_1x2: boolean | null;
+  hit_over_25: boolean | null;
+  hit_btts: boolean | null;
+  brier_1x2: number | null;
 }
 
 export function normalizeLeagueCode(
@@ -63,7 +82,7 @@ export function parseTopScores(raw: unknown): TopScore[] {
   return valid.sort((a, b) => b.prob - a.prob).slice(0, 6);
 }
 
-function normalizePrediction(pred: Prediction): Prediction {
+function normalizePrediction(pred: Omit<Prediction, "top_scores"> & { top_scores?: unknown }): Prediction {
   return {
     ...pred,
     top_scores: parseTopScores(pred.top_scores),
@@ -183,34 +202,40 @@ function mapRawMatch(row: RawMatchWithJoins): MatchWithPrediction {
 }
 
 export async function getUpcomingMatches(
-  leagueCode?: string
+  leagueCode?: string,
+  now: Date = new Date()
 ): Promise<MatchWithPrediction[]> {
   const supabase = getSupabaseClient();
   if (!supabase) {
     return [];
   }
 
-  try {
-    let query = supabase
-      .from("matches")
-      .select("*, league:leagues(*), predictions(*)")
-      .in("status", ["SCHEDULED", "TIMED"])
-      .order("utc_date", { ascending: true });
+  const cutoffIso = new Date(now.getTime() - UPCOMING_GRACE_MS).toISOString();
 
-    const normalized = normalizeLeagueCode(leagueCode);
-    if (normalized) {
-      query = query.eq("league_code", normalized);
-    }
+  let query = supabase
+    .from("matches")
+    .select("*, league:leagues(*), predictions(*)")
+    .in("status", ["SCHEDULED", "TIMED"])
+    .gte("utc_date", cutoffIso)
+    .order("utc_date", { ascending: true })
+    .limit(UPCOMING_MATCH_LIMIT);
 
-    const { data, error } = await query;
-    if (error || !data) {
-      return [];
-    }
+  const normalized = normalizeLeagueCode(leagueCode);
+  if (normalized) {
+    query = query.eq("league_code", normalized);
+  }
 
-    return (data as unknown as RawMatchWithJoins[]).map(mapRawMatch);
-  } catch {
+  const { data, error } = await query;
+  if (error) {
+    console.error("[queries] getUpcomingMatches failed:", error.message);
+    throw new Error(`Không thể tải lịch thi đấu từ Supabase: ${error.message}`);
+  }
+
+  if (!data) {
     return [];
   }
+
+  return (data as unknown as RawMatchWithJoins[]).map(mapRawMatch);
 }
 
 export async function getMatchDetail(
@@ -225,21 +250,22 @@ export async function getMatchDetail(
     return null;
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("matches")
-      .select("*, league:leagues(*), predictions(*)")
-      .eq("id", matchId)
-      .maybeSingle();
+  const { data, error } = await supabase
+    .from("matches")
+    .select("*, league:leagues(*), predictions(*)")
+    .eq("id", matchId)
+    .maybeSingle();
 
-    if (error || !data) {
-      return null;
-    }
+  if (error) {
+    console.error("[queries] getMatchDetail failed:", error.message);
+    throw new Error(`Không thể tải chi tiết trận đấu từ Supabase: ${error.message}`);
+  }
 
-    return mapRawMatch(data as unknown as RawMatchWithJoins);
-  } catch {
+  if (!data) {
     return null;
   }
+
+  return mapRawMatch(data as unknown as RawMatchWithJoins);
 }
 
 export async function getEvaluatedHistory(
@@ -252,37 +278,75 @@ export async function getEvaluatedHistory(
 
   const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
 
-  try {
-    const { data, error } = await supabase
-      .from("predictions")
-      .select("*, match:matches(*, league:leagues(*))")
-      .eq("is_current", true)
-      .not("evaluated_at", "is", null)
-      .order("evaluated_at", { ascending: false })
-      .limit(safeLimit);
+  const { data, error } = await supabase
+    .from("predictions")
+    .select(EVALUATED_HISTORY_SELECT)
+    .eq("is_current", true)
+    .not("evaluated_at", "is", null)
+    .order("evaluated_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(safeLimit);
 
-    if (error || !data) {
-      return [];
-    }
+  if (error) {
+    console.error("[queries] getEvaluatedHistory failed:", error.message);
+    throw new Error(`Không thể tải lịch sử chấm điểm từ Supabase: ${error.message}`);
+  }
 
-    const rows: EvaluatedMatchRow[] = [];
-    for (const raw of data as unknown as RawEvaluatedPredictionRow[]) {
-      const match = unwrapSingle(raw.match);
-      if (!match) continue;
-      const { match: _unusedMatch, ...predictionFields } = raw;
-      void _unusedMatch;
-      const { league, ...matchFields } = match;
-      rows.push({
-        prediction: normalizePrediction(predictionFields),
-        match: {
-          ...matchFields,
-          league: unwrapSingle(league),
-        },
-      });
-    }
-
-    return rows;
-  } catch {
+  if (!data) {
     return [];
   }
+
+  const rows: EvaluatedMatchRow[] = [];
+  for (const raw of data as unknown as RawEvaluatedPredictionRow[]) {
+    const match = unwrapSingle(raw.match);
+    if (!match) continue;
+    const { match: _unusedMatch, ...predictionFields } = raw;
+    void _unusedMatch;
+    const { league, ...matchFields } = match;
+    rows.push({
+      prediction: normalizePrediction(predictionFields),
+      match: {
+        ...matchFields,
+        league: unwrapSingle(league),
+      },
+    });
+  }
+
+  return rows;
+}
+
+export async function getAccuracySummary(): Promise<AccuracySummary> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return computeAccuracySummary([]);
+  }
+
+  const metricRows: MetricProjectionRow[] = [];
+
+  for (let page = 0; page < ACCURACY_MAX_PAGES; page += 1) {
+    const from = page * ACCURACY_PAGE_SIZE;
+    const to = from + ACCURACY_PAGE_SIZE - 1;
+
+    const { data, error } = await supabase
+      .from("predictions")
+      .select("hit_1x2, hit_over_25, hit_btts, brier_1x2")
+      .eq("is_current", true)
+      .not("evaluated_at", "is", null)
+      .order("id", { ascending: true })
+      .range(from, to);
+
+    if (error) {
+      console.error("[queries] getAccuracySummary failed:", error.message);
+      throw new Error(`Không thể tổng hợp độ chính xác từ Supabase: ${error.message}`);
+    }
+
+    const batch = (data as unknown as MetricProjectionRow[] | null) ?? [];
+    metricRows.push(...batch);
+
+    if (batch.length < ACCURACY_PAGE_SIZE) {
+      break;
+    }
+  }
+
+  return computeAccuracySummary(metricRows);
 }

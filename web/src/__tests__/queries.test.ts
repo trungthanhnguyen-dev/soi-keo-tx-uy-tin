@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   computeAccuracySummary,
+  getAccuracySummary,
   getEvaluatedHistory,
   getMatchDetail,
   getUpcomingMatches,
@@ -9,6 +10,7 @@ import {
   parseTopScores,
   pickCurrentPrediction,
 } from "@/lib/queries";
+import * as supabaseModule from "@/lib/supabase";
 import type { MatchWithPrediction, Prediction } from "@/lib/types";
 
 function makePrediction(overrides: Partial<Prediction> = {}): Prediction {
@@ -224,5 +226,201 @@ describe("query functions without Supabase configuration", () => {
     expect(await getMatchDetail(900001)).toBeNull();
     expect(await getMatchDetail(Number.NaN)).toBeNull();
     expect(await getEvaluatedHistory(20)).toEqual([]);
+    expect(await getAccuracySummary()).toEqual({
+      total: 0,
+      hit1x2Rate: null,
+      hitOver25Rate: null,
+      hitBttsRate: null,
+      avgBrier1x2: null,
+    });
+  });
+});
+
+describe("Supabase query execution, filters, mapping, and error handling", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function createBuilder(result: { data: unknown; error: unknown }) {
+    const calls: Array<{ method: string; args: unknown[] }> = [];
+    const builder: Record<string, unknown> = {
+      then(
+        resolve: (value: { data: unknown; error: unknown }) => void,
+        reject?: (reason?: unknown) => void
+      ) {
+        return Promise.resolve(result).then(resolve, reject);
+      },
+    };
+    for (const method of [
+      "select",
+      "in",
+      "eq",
+      "gte",
+      "not",
+      "order",
+      "limit",
+      "range",
+      "maybeSingle",
+    ]) {
+      builder[method] = (...args: unknown[]) => {
+        calls.push({ method, args });
+        return builder;
+      };
+    }
+    return { builder, calls };
+  }
+
+  it("applies utc_date cutoff, limit(100), league filter, and maps joined rows in getUpcomingMatches", async () => {
+    const { builder, calls } = createBuilder({
+      data: [
+        {
+          id: 900001,
+          league_code: "PL",
+          season: 2026,
+          matchday: 15,
+          utc_date: "2026-12-06T15:00:00Z",
+          status: "SCHEDULED",
+          home_team_id: 57,
+          home_team_name: "Arsenal FC",
+          home_team_crest: null,
+          away_team_id: 61,
+          away_team_name: "Chelsea FC",
+          away_team_crest: null,
+          home_goals: null,
+          away_goals: null,
+          updated_at: "2026-12-05T10:00:00Z",
+          league: [
+            { code: "PL", name: "Premier League", country: "England", emblem_url: null },
+          ],
+          predictions: [
+            makePrediction({ id: 1, is_current: false }),
+            makePrediction({ id: 2, is_current: true }),
+          ],
+        },
+      ],
+      error: null,
+    });
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue({
+      from: () => builder,
+    } as never);
+
+    const fixedNow = new Date("2026-12-06T12:00:00.000Z");
+    const rows = await getUpcomingMatches("pl", fixedNow);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].league?.code).toBe("PL");
+    expect(rows[0].prediction?.id).toBe(2);
+
+    expect(calls).toContainEqual({
+      method: "gte",
+      args: ["utc_date", "2026-12-06T10:00:00.000Z"],
+    });
+    expect(calls).toContainEqual({ method: "eq", args: ["league_code", "PL"] });
+    expect(calls).toContainEqual({ method: "limit", args: [100] });
+  });
+
+  it("throws when Supabase returns an error so ISR preserves stale cache instead of showing empty/404", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { builder } = createBuilder({
+      data: null,
+      error: { message: "connection timeout" },
+    });
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue({
+      from: () => builder,
+    } as never);
+
+    await expect(getUpcomingMatches()).rejects.toThrow("connection timeout");
+    await expect(getMatchDetail(900001)).rejects.toThrow("connection timeout");
+    await expect(getEvaluatedHistory(20)).rejects.toThrow("connection timeout");
+    await expect(getAccuracySummary()).rejects.toThrow("connection timeout");
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it("omits top_scores JSONB and filters orphan rows in getEvaluatedHistory", async () => {
+    const { builder, calls } = createBuilder({
+      data: [
+        {
+          ...makePrediction({
+            id: 50,
+            evaluated_at: "2026-12-04T10:00:00Z",
+            hit_1x2: true,
+          }),
+          match: null,
+        },
+        {
+          ...makePrediction({
+            id: 51,
+            evaluated_at: "2026-12-04T09:00:00Z",
+            hit_1x2: false,
+          }),
+          match: {
+            id: 900006,
+            league_code: "FL1",
+            season: 2026,
+            matchday: 14,
+            utc_date: "2026-12-03T19:45:00Z",
+            status: "FINISHED",
+            home_team_id: 524,
+            home_team_name: "PSG",
+            home_team_crest: null,
+            away_team_id: 516,
+            away_team_name: "Marseille",
+            away_team_crest: null,
+            home_goals: 1,
+            away_goals: 1,
+            updated_at: "2026-12-04T00:00:00Z",
+            league: { code: "FL1", name: "Ligue 1", country: "France", emblem_url: null },
+          },
+        },
+      ],
+      error: null,
+    });
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue({
+      from: () => builder,
+    } as never);
+
+    const history = await getEvaluatedHistory(20);
+    expect(history).toHaveLength(1);
+    expect(history[0].match.id).toBe(900006);
+
+    const selectCall = calls.find((c) => c.method === "select");
+    const selectStr = String(selectCall?.args[0] ?? "");
+    expect(selectStr).not.toMatch(/^\s*\*/);
+    expect(selectStr).not.toContain("top_scores");
+  });
+
+  it("paginates across 1000-row pages in getAccuracySummary for full-season totals", async () => {
+    const page1 = Array.from({ length: 1000 }, () => ({
+      hit_1x2: true,
+      hit_over_25: true,
+      hit_btts: false,
+      brier_1x2: 0.2,
+    }));
+    const page2 = [
+      { hit_1x2: false, hit_over_25: true, hit_btts: true, brier_1x2: 0.6 },
+      { hit_1x2: false, hit_over_25: false, hit_btts: true, brier_1x2: 0.4 },
+    ];
+    let callIndex = 0;
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue({
+      from: () => {
+        const result =
+          callIndex === 0
+            ? { data: page1, error: null }
+            : { data: page2, error: null };
+        callIndex += 1;
+        return createBuilder(result).builder;
+      },
+    } as never);
+
+    const summary = await getAccuracySummary();
+    expect(summary.total).toBe(1002);
+    expect(summary.hit1x2Rate).toBeCloseTo(1000 / 1002, 6);
+    expect(summary.hitOver25Rate).toBeCloseTo(1001 / 1002, 6);
+    expect(summary.hitBttsRate).toBeCloseTo(2 / 1002, 6);
+    expect(callIndex).toBe(2);
   });
 });

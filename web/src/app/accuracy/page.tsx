@@ -5,9 +5,14 @@ import {
   formatBrier,
   formatPercent,
   formatVietnamDateTime,
+  getBinaryPick,
   getTop1x2Pick,
 } from "@/lib/format";
-import { computeAccuracySummary, getEvaluatedHistory } from "@/lib/queries";
+import {
+  computeAccuracySummary,
+  getAccuracySummary,
+  getEvaluatedHistory,
+} from "@/lib/queries";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { LEAGUE_SHORT_LABELS } from "@/lib/types";
 
@@ -41,9 +46,9 @@ function HitBadge({ hit }: { hit: boolean | null }) {
 
 export default async function AccuracyPage() {
   const configured = isSupabaseConfigured();
-  const allRows = configured ? await getEvaluatedHistory(500) : [];
-  const summary = computeAccuracySummary(allRows.map((row) => row.prediction));
-  const recentRows = allRows.slice(0, 20);
+  const [summary, recentRows] = configured
+    ? await Promise.all([getAccuracySummary(), getEvaluatedHistory(20)])
+    : [computeAccuracySummary([]), []];
 
   const summaryCards = [
     {
@@ -157,6 +162,16 @@ export default async function AccuracyPage() {
             <div className="divide-y divide-[var(--border-subtle)] sm:hidden">
               {recentRows.map(({ match, prediction }) => {
                 const topPick = getTop1x2Pick(prediction);
+                const overUnderPick = getBinaryPick(
+                  prediction.prob_over_25,
+                  "Tài",
+                  "Xỉu"
+                );
+                const bttsPick = getBinaryPick(
+                  prediction.prob_btts_yes,
+                  "Có",
+                  "Không"
+                );
                 const leagueShort =
                   LEAGUE_SHORT_LABELS[match.league_code] ?? match.league_code;
                 const scoreText =
@@ -203,13 +218,14 @@ export default async function AccuracyPage() {
                       </div>
                       <div className="space-y-1">
                         <p className="text-[var(--ink-muted)]">
-                          T2.5 ({formatPercent(prediction.prob_over_25)})
+                          T/X 2.5 ({overUnderPick.label}{" "}
+                          {formatPercent(overUnderPick.prob)})
                         </p>
                         <HitBadge hit={prediction.hit_over_25} />
                       </div>
                       <div className="space-y-1">
                         <p className="text-[var(--ink-muted)]">
-                          BTTS ({formatPercent(prediction.prob_btts_yes)})
+                          BTTS ({bttsPick.label} {formatPercent(bttsPick.prob)})
                         </p>
                         <HitBadge hit={prediction.hit_btts} />
                       </div>
@@ -244,6 +260,16 @@ export default async function AccuracyPage() {
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {recentRows.map(({ match, prediction }) => {
                     const topPick = getTop1x2Pick(prediction);
+                    const overUnderPick = getBinaryPick(
+                      prediction.prob_over_25,
+                      "Tài",
+                      "Xỉu"
+                    );
+                    const bttsPick = getBinaryPick(
+                      prediction.prob_btts_yes,
+                      "Có",
+                      "Không"
+                    );
                     const leagueShort =
                       LEAGUE_SHORT_LABELS[match.league_code] ?? match.league_code;
                     const scoreText =
@@ -284,7 +310,8 @@ export default async function AccuracyPage() {
                         <td className="py-3 px-3">
                           <div className="flex flex-col items-start gap-1">
                             <span className="text-xs text-[var(--ink-secondary)]">
-                              Tài {formatPercent(prediction.prob_over_25)}
+                              {overUnderPick.label}{" "}
+                              {formatPercent(overUnderPick.prob)}
                             </span>
                             <HitBadge hit={prediction.hit_over_25} />
                           </div>
@@ -292,7 +319,7 @@ export default async function AccuracyPage() {
                         <td className="py-3 px-3">
                           <div className="flex flex-col items-start gap-1">
                             <span className="text-xs text-[var(--ink-secondary)]">
-                              Có {formatPercent(prediction.prob_btts_yes)}
+                              {bttsPick.label} {formatPercent(bttsPick.prob)}
                             </span>
                             <HitBadge hit={prediction.hit_btts} />
                           </div>
