@@ -1,0 +1,196 @@
+"""End-to-end daily sync pipeline: fetch fixtures, lock past predictions, evaluate, predict."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta, timezone
+import logging
+import sys
+from typing import Any
+
+from config import TOP_5_LEAGUES, load_settings
+from data.football_data_org import FootballDataOrgClient
+from data.historical_csv import fetch_historical_csv_matches
+from data.team_mapping import normalize_team_name
+from model.dixon_coles import DixonColesModel
+from model.evaluator import evaluate_prediction
+from model.markets import MatchRecord
+from pipeline.db import SupabaseStore
+
+logger = logging.getLogger(__name__)
+
+MIN_TRAINING_MATCHES = 5
+
+
+def _parse_utc(iso_str: str) -> datetime:
+    dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _previous_season_codes(now_utc: datetime, n_seasons: int = 2) -> list[str]:
+    """Return football-data.co.uk season codes (e.g. ['2425', '2526']) prior to current season."""
+    current_start = now_utc.year if now_utc.month >= 7 else now_utc.year - 1
+    codes: list[str] = []
+    for offset in range(n_seasons, 0, -1):
+        start_y = current_start - offset
+        end_y = start_y + 1
+        codes.append(f"{start_y % 100:02d}{end_y % 100:02d}")
+    return codes
+
+
+def _build_training_records(
+    league_code: str,
+    historical_records: list[MatchRecord],
+    current_matches: list[dict[str, Any]],
+    now_utc: datetime,
+) -> list[MatchRecord]:
+    """Combine historical CSV records and current-season finished matches without duplicates."""
+    by_key: dict[tuple, MatchRecord] = {}
+    for rec in historical_records:
+        if rec.match_date <= now_utc.date():
+            by_key[(rec.match_date, rec.home_team, rec.away_team)] = rec
+
+    for m in current_matches:
+        if m.get("status") != "FINISHED":
+            continue
+        hg = m.get("home_goals")
+        ag = m.get("away_goals")
+        if hg is None or ag is None:
+            continue
+        kickoff = _parse_utc(m["utc_date"])
+        if kickoff >= now_utc:
+            continue
+        home_norm = normalize_team_name(m["home_team_name"], league_code)
+        away_norm = normalize_team_name(m["away_team_name"], league_code)
+        if not home_norm or not away_norm:
+            continue
+        rec = MatchRecord(
+            home_team=home_norm,
+            away_team=away_norm,
+            home_goals=int(hg),
+            away_goals=int(ag),
+            match_date=kickoff.date(),
+        )
+        by_key[(rec.match_date, rec.home_team, rec.away_team)] = rec
+
+    return sorted(by_key.values(), key=lambda r: r.match_date)
+
+
+def run_sync_pipeline(
+    client: Any,
+    store: Any,
+    now_utc: datetime | None = None,
+    historical_loader: Callable[[str, list[str]], list[MatchRecord]] = fetch_historical_csv_matches,
+    leagues: Sequence[str] = TOP_5_LEAGUES,
+    upcoming_horizon_days: int | None = 21,
+) -> dict[str, Any]:
+    """Sync leagues/matches, lock started predictions, evaluate finished ones, predict upcoming."""
+    now = now_utc.astimezone(timezone.utc) if now_utc is not None else datetime.now(timezone.utc)
+    season_codes = _previous_season_codes(now, n_seasons=2)
+    horizon_end = (
+        now + timedelta(days=upcoming_horizon_days) if upcoming_horizon_days is not None else None
+    )
+
+    synced_leagues: list[str] = []
+    failed_leagues: dict[str, str] = {}
+    matches_synced = 0
+    locked_count = 0
+    predictions_written = 0
+
+    for league_code in leagues:
+        try:
+            league_row, match_rows = client.fetch_league_matches(league_code)
+            store.upsert_league(league_row)
+            store.upsert_matches(match_rows)
+            matches_synced += len(match_rows)
+
+            # Lock any match that has already kicked off before generating new predictions
+            locked_count += store.lock_started_predictions(now)
+
+            historical = historical_loader(league_code, season_codes)
+            train_records = _build_training_records(league_code, historical, match_rows, now)
+
+            if len(train_records) < MIN_TRAINING_MATCHES:
+                logger.warning(
+                    "[%s] Only %d finished training matches (< %d); skipping predictions.",
+                    league_code,
+                    len(train_records),
+                    MIN_TRAINING_MATCHES,
+                )
+            else:
+                model = DixonColesModel().fit(train_records, reference_date=now.date())
+                for m in match_rows:
+                    if m.get("status") not in ("SCHEDULED", "TIMED"):
+                        continue
+                    kickoff = _parse_utc(m["utc_date"])
+                    if kickoff <= now:
+                        continue
+                    if horizon_end is not None and kickoff > horizon_end:
+                        continue
+
+                    home_norm = normalize_team_name(m["home_team_name"], league_code)
+                    away_norm = normalize_team_name(m["away_team_name"], league_code)
+                    pred = model.predict_match(home_norm, away_norm)
+                    wrote = store.upsert_upcoming_prediction(
+                        match_id=int(m["id"]),
+                        model_version=model.model_version,
+                        prediction=pred,
+                        calculated_at=now,
+                    )
+                    if wrote:
+                        predictions_written += 1
+
+            synced_leagues.append(league_code)
+            logger.info("[%s] Synced %d matches successfully.", league_code, len(match_rows))
+        except Exception as exc:  # noqa: BLE001
+            failed_leagues[league_code] = str(exc)
+            logger.error("[%s] Failed to sync league: %s", league_code, exc)
+
+    # Final lock sweep + post-match evaluation across all stored finished matches
+    locked_count += store.lock_started_predictions(now)
+    evaluated_count = 0
+    for row in store.get_unevaluated_finished_predictions():
+        evaluation = evaluate_prediction(
+            row,
+            home_goals=int(row["home_goals"]),
+            away_goals=int(row["away_goals"]),
+        )
+        store.save_evaluation(
+            prediction_id=int(row["id"]),
+            evaluation=evaluation,
+            evaluated_at=now,
+        )
+        evaluated_count += 1
+
+    return {
+        "synced_leagues": synced_leagues,
+        "failed_leagues": failed_leagues,
+        "matches_synced": matches_synced,
+        "locked_count": locked_count,
+        "predictions_written": predictions_written,
+        "evaluated_count": evaluated_count,
+    }
+
+
+def main() -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(message)s",
+    )
+    settings = load_settings()
+    client = FootballDataOrgClient(api_key=settings.football_data_api_key)
+    store = SupabaseStore(
+        supabase_url=settings.supabase_url,
+        service_role_key=settings.supabase_service_role_key,
+    )
+    summary = run_sync_pipeline(client=client, store=store)
+    logger.info("Pipeline finished: %s", summary)
+    if not summary["synced_leagues"]:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
