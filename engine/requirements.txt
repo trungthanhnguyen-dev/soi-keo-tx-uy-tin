@@ -1,0 +1,7 @@
+numpy>=2.0
+scipy>=1.13
+pandas>=2.2
+requests>=2.32
+supabase>=2.10
+python-dotenv>=1.0
+pytest>=8.3
