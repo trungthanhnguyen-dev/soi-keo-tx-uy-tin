@@ -1,0 +1,136 @@
+/* Hallmark · checked: 2026-12-06 · genre: modern-minimal (inferred) · shape: app screen
+ * floor: 0 FAIL · fixed: 5 (2a, 19, 26b, 28a, F16) · structural: 0
+ * built: the project · redesign: polish · v2.0.0 */
+@import "tailwindcss";
+
+:root {
+  /* Reef 3-stop palette (#015C88 -> #02C4A1 -> #91E0F7) */
+  --reef-deep: #015c88;
+  --reef-mint: #02c4a1;
+  --reef-sky: #91e0f7;
+
+  --gradient-reef: linear-gradient(135deg, #015c88 0%, #029e82 58%, #02c4a1 100%);
+  --gradient-reef-bar: linear-gradient(
+    90deg,
+    #015c88 0%,
+    #02c4a1 52%,
+    #91e0f7 100%
+  );
+  --gradient-home-bar: linear-gradient(90deg, #029e82 0%, #02c4a1 100%);
+  --gradient-reef-paper:
+    radial-gradient(
+      ellipse 70% 380px at 14% -40px,
+      rgba(2, 196, 161, 0.14),
+      transparent 62%
+    ),
+    radial-gradient(
+      ellipse 64% 360px at 84% -20px,
+      rgba(145, 224, 247, 0.28),
+      transparent 60%
+    );
+
+  /* Surface & ink tokens */
+  --bg-page: #f6fafb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #edf5f7;
+  --border-subtle: #dce9ee;
+  --border-strong: #7ec2d6;
+  --ink-primary: #0d212c;
+  --ink-secondary: #3b5765;
+  --ink-muted: #526f7e;
+
+  /* Semantic tokens */
+  --accent-pitch: #015c88;
+  --accent-pitch-soft: #e3f4f9;
+  --accent-home: #02826c;
+  --accent-hit-soft: #dff8f2;
+  --accent-draw: #8fa6b2;
+  --accent-away: #015c88;
+  --accent-away-soft: #e4f1f8;
+  --accent-warn: #94550f;
+  --accent-warn-soft: #fdf4e3;
+  --accent-miss: #b22d46;
+  --accent-miss-soft: #fdecf0;
+
+  /* Motion tokens */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html {
+  overflow-x: clip;
+  scroll-padding-top: 4.5rem;
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image: var(--gradient-reef-paper);
+  background-repeat: no-repeat;
+  background-size: 100% 480px;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+::selection {
+  background-color: var(--accent-pitch-soft);
+  color: var(--ink-primary);
+}
+
+.reef-gradient-fill {
+  background-image: var(--gradient-reef);
+}
+
+.reef-gradient-ribbon {
+  background-image: var(--gradient-reef-bar);
+}
+
+.reef-home-bar {
+  background-image: var(--gradient-home-bar);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent-pitch);
+  outline-offset: 2px;
+}
+
+a:active,
+button:active {
+  transform: translateY(1px);
+}
+
+button:disabled,
+a[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
