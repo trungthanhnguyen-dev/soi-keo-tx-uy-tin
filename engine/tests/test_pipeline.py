@@ -4,7 +4,7 @@ import pytest
 import requests
 
 from model.markets import MatchRecord
-from pipeline.run import run_sync_pipeline
+from pipeline.run import _build_training_records, _season_codes_to_fetch, run_sync_pipeline
 
 
 class InMemoryStore:
@@ -119,6 +119,27 @@ class InMemoryStore:
                 pred["evaluated_at"] = evaluated_at.isoformat()
                 pred["is_locked"] = True
                 return
+
+    def reconcile_reverted_evaluations(self) -> int:
+        cleared = 0
+        for pred in self.predictions:
+            if pred.get("evaluated_at") is None:
+                continue
+            match = self.matches.get(pred["match_id"])
+            if (
+                match is None
+                or match.get("status") != "FINISHED"
+                or match.get("home_goals") is None
+                or match.get("away_goals") is None
+            ):
+                pred["actual_outcome"] = None
+                pred["brier_1x2"] = None
+                pred["hit_1x2"] = None
+                pred["hit_over_25"] = None
+                pred["hit_btts"] = None
+                pred["evaluated_at"] = None
+                cleared += 1
+        return cleared
 
 
 def _make_training_records() -> list[MatchRecord]:
@@ -278,7 +299,7 @@ def test_pipeline_locks_and_never_overwrites_started_or_finished_predictions():
     pred_103 = next(p for p in store.predictions if p["match_id"] == 103)
     assert pred_103["is_locked"] is False
     assert pred_103["is_current"] is True
-    assert pred_103["model_version"] == "dixon_coles_v1"
+    assert pred_103["model_version"] == "dixon_coles_v2"
     assert pred_103["prob_home"] + pred_103["prob_draw"] + pred_103["prob_away"] == pytest.approx(1.0, abs=1e-9)
 
 
@@ -356,7 +377,7 @@ def test_pipeline_rotates_is_current_when_upgrading_model_version():
 
     upcoming_preds = {p["model_version"]: p for p in store.predictions if p["match_id"] == 201}
     assert upcoming_preds["poisson_v1"]["is_current"] is False
-    assert upcoming_preds["dixon_coles_v1"]["is_current"] is True
+    assert upcoming_preds["dixon_coles_v2"]["is_current"] is True
 
     finished_preds = [p for p in store.predictions if p["match_id"] == 202]
     assert len(finished_preds) == 1
@@ -390,3 +411,113 @@ def test_pipeline_continues_remaining_leagues_when_one_league_fails():
     assert set(store.leagues.keys()) == {"PD", "BL1", "SA", "FL1"}
     predicted_match_ids = {p["match_id"] for p in store.predictions}
     assert predicted_match_ids == {301, 302, 303, 304}
+
+
+def test_pipeline_merges_current_season_csv_xg_with_api_matches_without_duplicates():
+    now_utc = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    assert _season_codes_to_fetch(now_utc, n_previous=2) == ["2425", "2526", "2627"]
+
+    csv_records = [
+        MatchRecord(
+            home_team="arsenal",
+            away_team="chelsea",
+            home_goals=2,
+            away_goals=1,
+            match_date=date(2026, 12, 5),
+            home_xg=2.10,
+            away_xg=0.55,
+            home_shots=15.0,
+            away_shots=6.0,
+            home_sot=7.0,
+            away_sot=2.0,
+        )
+    ]
+    # Same fixture from football-data.org shifted by +1 day due to UTC vs UK local time
+    api_matches = [
+        _sample_match(
+            401,
+            "PL",
+            "2026-12-06T00:15:00Z",
+            "FINISHED",
+            home_name="Arsenal FC",
+            away_name="Chelsea FC",
+            home_goals=2,
+            away_goals=1,
+        )
+    ]
+
+    merged = _build_training_records("PL", csv_records, api_matches, now_utc)
+
+    assert len(merged) == 1
+    rec = merged[0]
+    assert rec.home_team == "arsenal"
+    assert rec.away_team == "chelsea"
+    assert rec.home_goals == 2
+    assert rec.away_goals == 1
+    assert rec.home_xg == pytest.approx(2.10)
+    assert rec.away_xg == pytest.approx(0.55)
+    assert rec.home_sot == 7.0
+
+
+def test_pipeline_clears_evaluation_if_match_reverts_from_finished_to_timed():
+    now_utc = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    store = InMemoryStore()
+
+    # Simulate Auxerre vs Toulouse: previously evaluated, then API reverted status to TIMED / None-None
+    store.add_seed_prediction(
+        {
+            "match_id": 501,
+            "model_version": "dixon_coles_v1",
+            "is_current": True,
+            "is_locked": True,
+            "calculated_at": "2026-12-10T10:00:00+00:00",
+            "expected_home_goals": 1.18,
+            "expected_away_goals": 1.43,
+            "prob_home": 0.31,
+            "prob_draw": 0.27,
+            "prob_away": 0.42,
+            "prob_over_15": 0.72,
+            "prob_over_25": 0.48,
+            "prob_over_35": 0.25,
+            "prob_btts_yes": 0.54,
+            "top_scores": [],
+            "actual_outcome": "D",
+            "brier_1x2": 0.807,
+            "hit_1x2": False,
+            "hit_over_25": True,
+            "hit_btts": True,
+            "evaluated_at": "2026-12-11T23:00:00+00:00",
+        }
+    )
+
+    fl1_league = {"code": "FL1", "name": "Ligue 1", "country": "France", "emblem_url": None}
+    fl1_matches = [
+        _sample_match(
+            501,
+            "FL1",
+            "2026-12-11T19:00:00Z",
+            "TIMED",
+            home_name="AJ Auxerre",
+            away_name="Toulouse FC",
+            home_goals=None,
+            away_goals=None,
+        )
+    ]
+    client = FakeClient({"FL1": (fl1_league, fl1_matches)})
+
+    summary = run_sync_pipeline(
+        client=client,
+        store=store,
+        now_utc=now_utc,
+        historical_loader=lambda code, seasons: _make_training_records(),
+        leagues=("FL1",),
+    )
+
+    assert summary["reverted_cleared"] == 1
+    pred = store.predictions[0]
+    assert pred["evaluated_at"] is None
+    assert pred["actual_outcome"] is None
+    assert pred["brier_1x2"] is None
+    assert pred["hit_1x2"] is None
+    assert pred["hit_over_25"] is None
+    assert pred["hit_btts"] is None

@@ -29,11 +29,11 @@ def _parse_utc(iso_str: str) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
-def _previous_season_codes(now_utc: datetime, n_seasons: int = 2) -> list[str]:
-    """Return football-data.co.uk season codes (e.g. ['2425', '2526']) prior to current season."""
+def _season_codes_to_fetch(now_utc: datetime, n_previous: int = 2) -> list[str]:
+    """Return football-data.co.uk season codes for prior seasons plus the current season."""
     current_start = now_utc.year if now_utc.month >= 7 else now_utc.year - 1
     codes: list[str] = []
-    for offset in range(n_seasons, 0, -1):
+    for offset in range(n_previous, -1, -1):
         start_y = current_start - offset
         end_y = start_y + 1
         codes.append(f"{start_y % 100:02d}{end_y % 100:02d}")
@@ -46,7 +46,7 @@ def _build_training_records(
     current_matches: list[dict[str, Any]],
     now_utc: datetime,
 ) -> list[MatchRecord]:
-    """Combine historical CSV records and current-season finished matches without duplicates."""
+    """Combine CSV records (with xG/shots) and API finished matches without duplicates."""
     by_key: dict[tuple, MatchRecord] = {}
     for rec in historical_records:
         if rec.match_date <= now_utc.date():
@@ -66,13 +66,38 @@ def _build_training_records(
         away_norm = normalize_team_name(m["away_team_name"], league_code)
         if not home_norm or not away_norm:
             continue
-        rec = MatchRecord(
-            home_team=home_norm,
-            away_team=away_norm,
-            home_goals=int(hg),
-            away_goals=int(ag),
-            match_date=kickoff.date(),
-        )
+
+        api_date = kickoff.date()
+        matched_key: tuple | None = None
+        for delta_days in (0, -1, 1):
+            candidate = (api_date + timedelta(days=delta_days), home_norm, away_norm)
+            if candidate in by_key:
+                matched_key = candidate
+                break
+
+        if matched_key is not None:
+            existing = by_key.pop(matched_key)
+            rec = MatchRecord(
+                home_team=home_norm,
+                away_team=away_norm,
+                home_goals=int(hg),
+                away_goals=int(ag),
+                match_date=api_date,
+                home_xg=existing.home_xg,
+                away_xg=existing.away_xg,
+                home_shots=existing.home_shots,
+                away_shots=existing.away_shots,
+                home_sot=existing.home_sot,
+                away_sot=existing.away_sot,
+            )
+        else:
+            rec = MatchRecord(
+                home_team=home_norm,
+                away_team=away_norm,
+                home_goals=int(hg),
+                away_goals=int(ag),
+                match_date=api_date,
+            )
         by_key[(rec.match_date, rec.home_team, rec.away_team)] = rec
 
     return sorted(by_key.values(), key=lambda r: r.match_date)
@@ -88,7 +113,7 @@ def run_sync_pipeline(
 ) -> dict[str, Any]:
     """Sync leagues/matches, lock started predictions, evaluate finished ones, predict upcoming."""
     now = now_utc.astimezone(timezone.utc) if now_utc is not None else datetime.now(timezone.utc)
-    season_codes = _previous_season_codes(now, n_seasons=2)
+    season_codes = _season_codes_to_fetch(now, n_previous=2)
     horizon_end = (
         now + timedelta(days=upcoming_horizon_days) if upcoming_horizon_days is not None else None
     )
@@ -148,8 +173,9 @@ def run_sync_pipeline(
             failed_leagues[league_code] = str(exc)
             logger.error("[%s] Failed to sync league: %s", league_code, exc)
 
-    # Final lock sweep + post-match evaluation across all stored finished matches
+    # Final lock sweep + reconcile reverted matches + post-match evaluation
     locked_count += store.lock_started_predictions(now)
+    reverted_cleared = store.reconcile_reverted_evaluations()
     evaluated_count = 0
     for row in store.get_unevaluated_finished_predictions():
         evaluation = evaluate_prediction(
@@ -171,6 +197,7 @@ def run_sync_pipeline(
         "locked_count": locked_count,
         "predictions_written": predictions_written,
         "evaluated_count": evaluated_count,
+        "reverted_cleared": reverted_cleared,
     }
 
 
