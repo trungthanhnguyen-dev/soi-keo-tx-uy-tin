@@ -1,6 +1,9 @@
 from datetime import date, timedelta
+import math
 
+import numpy as np
 import pytest
+from scipy.optimize import check_grad
 
 from model.dixon_coles import DixonColesModel
 from model.markets import MatchRecord
@@ -71,7 +74,7 @@ def test_dixon_coles_produces_consistent_prediction_and_favors_strong_home():
     matches = _build_synthetic_matches()
     model = DixonColesModel().fit(matches, reference_date=date(2026, 12, 1))
 
-    assert model.model_version == "dixon_coles_v1"
+    assert model.model_version == "dixon_coles_v2"
     assert -0.25 <= model.rho <= 0.25
 
     pred = model.predict_match("StrongFC", "WeakFC")
@@ -98,3 +101,81 @@ def test_unseen_promoted_team_falls_back_to_league_average():
     assert 0.1 < pred["expected_away_goals"] < 4.0
     total_1x2 = pred["prob_home"] + pred["prob_draw"] + pred["prob_away"]
     assert total_1x2 == pytest.approx(1.0, abs=1e-9)
+
+
+def test_dixon_coles_v2_uses_xg_and_shots_blend_smoothly():
+    start = date(2026, 9, 1)
+    matches: list[MatchRecord] = []
+    # Every head-to-head finishes 1-1 on actual goals, but TeamDominant massively outperforms on xG
+    for i in range(12):
+        matches.append(
+            MatchRecord(
+                home_team="TeamDominant",
+                away_team="TeamLucky",
+                home_goals=1,
+                away_goals=1,
+                match_date=start + timedelta(days=i * 6),
+                home_xg=2.6,
+                away_xg=0.4,
+            )
+        )
+        matches.append(
+            MatchRecord(
+                home_team="TeamLucky",
+                away_team="TeamDominant",
+                home_goals=1,
+                away_goals=1,
+                match_date=start + timedelta(days=i * 6 + 3),
+                home_xg=0.4,
+                away_xg=2.6,
+            )
+        )
+
+    goals_only = DixonColesModel(l2_reg=1.5, xg_blend=0.0).fit(matches, reference_date=date(2026, 12, 1))
+    blended = DixonColesModel(l2_reg=1.5, xg_blend=0.5).fit(matches, reference_date=date(2026, 12, 1))
+
+    pred_goals = goals_only.predict_match("TeamDominant", "TeamLucky")
+    pred_blended = blended.predict_match("TeamDominant", "TeamLucky")
+
+    assert pred_blended["expected_home_goals"] > pred_blended["expected_away_goals"] + 0.5
+    assert pred_blended["prob_home"] > pred_goals["prob_home"] + 0.15
+
+
+def test_dixon_coles_v2_analytic_gradient_matches_finite_difference():
+    matches = _build_synthetic_matches()
+    model = DixonColesModel(l2_reg=1.5, xg_blend=0.5)
+    x0, _bounds, nll_and_grad, _teams = model._build_objective(
+        matches,
+        reference_date=date(2026, 12, 1),
+        half_life_days=300.0,
+    )
+
+    test_point = x0.copy()
+    test_point[0] = 0.25
+    test_point[1] = -0.15
+    test_point[-1] = -0.04
+
+    grad_err = check_grad(
+        lambda x: nll_and_grad(x)[0],
+        lambda x: nll_and_grad(x)[1],
+        test_point,
+    )
+    assert grad_err < 1e-4
+
+
+def test_dixon_coles_v2_degrades_gracefully_with_zero_shots_or_missing_xg():
+    start = date(2026, 10, 1)
+    matches = [
+        MatchRecord("Alpha", "Beta", 1, 0, start + timedelta(days=i * 3), home_shots=0.0, away_shots=0.0, home_sot=0.0, away_sot=0.0)
+        for i in range(6)
+    ] + [
+        MatchRecord("Beta", "Alpha", 0, 1, start + timedelta(days=i * 3 + 1))
+        for i in range(6)
+    ]
+
+    model = DixonColesModel().fit(matches, reference_date=date(2026, 12, 1))
+    pred = model.predict_match("Alpha", "Beta")
+
+    assert not math.isnan(pred["expected_home_goals"])
+    assert not math.isnan(pred["expected_away_goals"])
+    assert pred["prob_home"] + pred["prob_draw"] + pred["prob_away"] == pytest.approx(1.0, abs=1e-9)
