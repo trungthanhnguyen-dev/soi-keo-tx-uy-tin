@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import logging
 import sys
 from typing import Any
@@ -46,42 +46,59 @@ def _build_training_records(
     current_matches: list[dict[str, Any]],
     now_utc: datetime,
 ) -> list[MatchRecord]:
-    """Combine CSV records (with xG/shots) and API finished matches without duplicates."""
+    """Combine CSV records (with xG/shots) and API finished matches without duplicates or leakage."""
     by_key: dict[tuple, MatchRecord] = {}
-    for rec in historical_records:
-        if rec.match_date <= now_utc.date():
-            by_key[(rec.match_date, rec.home_team, rec.away_team)] = rec
+    same_day_csv: dict[tuple, MatchRecord] = {}
+    today_utc = now_utc.date()
 
+    for rec in historical_records:
+        key = (rec.match_date, rec.home_team, rec.away_team)
+        if rec.match_date < today_utc:
+            by_key[key] = rec
+        elif rec.match_date == today_utc:
+            same_day_csv[key] = rec
+
+    finished_api: list[tuple[date, str, str, int, int]] = []
     for m in current_matches:
-        if m.get("status") != "FINISHED":
-            continue
-        hg = m.get("home_goals")
-        ag = m.get("away_goals")
-        if hg is None or ag is None:
-            continue
-        kickoff = _parse_utc(m["utc_date"])
-        if kickoff >= now_utc:
-            continue
         home_norm = normalize_team_name(m["home_team_name"], league_code)
         away_norm = normalize_team_name(m["away_team_name"], league_code)
         if not home_norm or not away_norm:
             continue
-
+        kickoff = _parse_utc(m["utc_date"])
         api_date = kickoff.date()
-        matched_key: tuple | None = None
+        hg = m.get("home_goals")
+        ag = m.get("away_goals")
+        is_verified_finished = (
+            m.get("status") == "FINISHED"
+            and hg is not None
+            and ag is not None
+            and kickoff < now_utc
+        )
+        if not is_verified_finished:
+            for delta_days in (0, -1, 1):
+                evict_key = (api_date + timedelta(days=delta_days), home_norm, away_norm)
+                by_key.pop(evict_key, None)
+                same_day_csv.pop(evict_key, None)
+            continue
+        finished_api.append((api_date, home_norm, away_norm, int(hg), int(ag)))
+
+    for api_date, home_norm, away_norm, hg, ag in finished_api:
+        existing: MatchRecord | None = None
         for delta_days in (0, -1, 1):
             candidate = (api_date + timedelta(days=delta_days), home_norm, away_norm)
             if candidate in by_key:
-                matched_key = candidate
+                existing = by_key.pop(candidate)
+                break
+            if candidate in same_day_csv:
+                existing = same_day_csv.pop(candidate)
                 break
 
-        if matched_key is not None:
-            existing = by_key.pop(matched_key)
+        if existing is not None:
             rec = MatchRecord(
                 home_team=home_norm,
                 away_team=away_norm,
-                home_goals=int(hg),
-                away_goals=int(ag),
+                home_goals=hg,
+                away_goals=ag,
                 match_date=api_date,
                 home_xg=existing.home_xg,
                 away_xg=existing.away_xg,
@@ -94,8 +111,8 @@ def _build_training_records(
             rec = MatchRecord(
                 home_team=home_norm,
                 away_team=away_norm,
-                home_goals=int(hg),
-                away_goals=int(ag),
+                home_goals=hg,
+                away_goals=ag,
                 match_date=api_date,
             )
         by_key[(rec.match_date, rec.home_team, rec.away_team)] = rec

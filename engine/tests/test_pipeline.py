@@ -521,3 +521,30 @@ def test_pipeline_clears_evaluation_if_match_reverts_from_finished_to_timed():
     assert pred["hit_1x2"] is None
     assert pred["hit_over_25"] is None
     assert pred["hit_btts"] is None
+
+
+def test_pipeline_excludes_same_day_future_and_reverted_csv_rows():
+    now_utc = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+
+    # CSV contains:
+    # 1) A same-day match whose kickoff is still in the future (18:00Z > 12:00Z) -> MUST NOT leak
+    # 2) A yesterday match that API reverted to TIMED (None-None) -> MUST be evicted
+    # 3) A same-day match that API confirms FINISHED before now_utc (09:00Z < 12:00Z) -> MUST merge with xG
+    csv_records = [
+        MatchRecord("arsenal", "chelsea", 3, 0, date(2026, 12, 25), home_xg=2.5, away_xg=0.3),
+        MatchRecord("liverpool", "everton", 1, 1, date(2026, 12, 24), home_xg=1.4, away_xg=1.1),
+        MatchRecord("manchester city", "fulham", 2, 0, date(2026, 12, 25), home_xg=2.2, away_xg=0.4),
+    ]
+    api_matches = [
+        _sample_match(601, "PL", "2026-12-25T18:00:00Z", "TIMED", "Arsenal FC", "Chelsea FC", None, None),
+        _sample_match(602, "PL", "2026-12-24T19:00:00Z", "TIMED", "Liverpool FC", "Everton FC", None, None),
+        _sample_match(603, "PL", "2026-12-25T09:00:00Z", "FINISHED", "Manchester City FC", "Fulham FC", 2, 0),
+    ]
+
+    merged = _build_training_records("PL", csv_records, api_matches, now_utc)
+
+    assert len(merged) == 1
+    assert merged[0].home_team == "manchester city"
+    assert merged[0].away_team == "fulham"
+    assert merged[0].home_xg == pytest.approx(2.2)
+    assert merged[0].away_xg == pytest.approx(0.4)

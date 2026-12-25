@@ -142,7 +142,28 @@ def test_dixon_coles_v2_uses_xg_and_shots_blend_smoothly():
 
 
 def test_dixon_coles_v2_analytic_gradient_matches_finite_difference():
-    matches = _build_synthetic_matches()
+    base = _build_synthetic_matches()
+    # Mix xG, shot-proxy-only, and goal-only records so check_grad covers all v2 branches
+    matches: list[MatchRecord] = []
+    for idx, m in enumerate(base):
+        if idx % 3 == 0:
+            matches.append(
+                MatchRecord(
+                    m.home_team, m.away_team, m.home_goals, m.away_goals, m.match_date,
+                    home_xg=m.home_goals + 0.3, away_xg=m.away_goals + 0.2,
+                )
+            )
+        elif idx % 3 == 1:
+            matches.append(
+                MatchRecord(
+                    m.home_team, m.away_team, m.home_goals, m.away_goals, m.match_date,
+                    home_shots=float(8 + m.home_goals * 4), away_shots=float(6 + m.away_goals * 4),
+                    home_sot=float(2 + m.home_goals * 2), away_sot=float(2 + m.away_goals * 2),
+                )
+            )
+        else:
+            matches.append(m)
+
     model = DixonColesModel(l2_reg=1.5, xg_blend=0.5)
     x0, _bounds, nll_and_grad, _teams = model._build_objective(
         matches,
@@ -161,6 +182,40 @@ def test_dixon_coles_v2_analytic_gradient_matches_finite_difference():
         test_point,
     )
     assert grad_err < 1e-4
+
+
+def test_dixon_coles_v2_calibrates_and_blends_shot_proxy_when_xg_missing():
+    start = date(2026, 9, 1)
+    matches: list[MatchRecord] = []
+    # Actual goals are 1-1 every game, xG is None, but ShotKing dominates shots/SOT
+    for i in range(12):
+        matches.append(
+            MatchRecord(
+                "ShotKing", "LowShots", 1, 1, start + timedelta(days=i * 6),
+                home_shots=20.0, away_shots=3.0, home_sot=9.0, away_sot=1.0,
+            )
+        )
+        matches.append(
+            MatchRecord(
+                "LowShots", "ShotKing", 1, 1, start + timedelta(days=i * 6 + 3),
+                home_shots=3.0, away_shots=20.0, home_sot=1.0, away_sot=9.0,
+            )
+        )
+
+    goals_only = DixonColesModel(l2_reg=1.5, xg_blend=0.0).fit(matches, reference_date=date(2026, 12, 1))
+    blended = DixonColesModel(l2_reg=1.5, xg_blend=0.5).fit(matches, reference_date=date(2026, 12, 1))
+
+    hg_eff, ag_eff = blended._effective_goals(matches)
+    # Calibrated shot proxy must preserve average goals across the league
+    assert float(np.mean(hg_eff)) == pytest.approx(1.0, abs=1e-6)
+    assert float(np.mean(ag_eff)) == pytest.approx(1.0, abs=1e-6)
+    # ShotKing's effective goals must exceed LowShots's effective goals
+    assert hg_eff[0] > ag_eff[0] + 0.5
+
+    pred_goals = goals_only.predict_match("ShotKing", "LowShots")
+    pred_blended = blended.predict_match("ShotKing", "LowShots")
+    assert pred_blended["expected_home_goals"] > pred_blended["expected_away_goals"] + 0.3
+    assert pred_blended["prob_home"] > pred_goals["prob_home"] + 0.10
 
 
 def test_dixon_coles_v2_degrades_gracefully_with_zero_shots_or_missing_xg():
