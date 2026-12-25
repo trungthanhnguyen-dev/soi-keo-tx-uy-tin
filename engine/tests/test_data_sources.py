@@ -158,3 +158,59 @@ def test_historical_csv_returns_empty_on_network_error_without_crashing():
     session_503 = MagicMock()
     session_503.get.return_value = resp_503
     assert fetch_historical_csv_matches("SA", ["2526"], session=session_503) == []
+
+
+def test_historical_csv_parses_xg_and_shots_when_present():
+    sample_csv = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,HxG,AxG,HS,AS,HST,AST\n"
+        "E0,21/08/2026,Arsenal,Chelsea,3,0,1.88,0.20,16,4,7,1\n"
+    )
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.text = sample_csv
+    session = MagicMock()
+    session.get.return_value = resp
+
+    records = fetch_historical_csv_matches("PL", ["2627"], session=session)
+
+    assert len(records) == 1
+    rec = records[0]
+    assert rec.home_xg == 1.88
+    assert rec.away_xg == 0.20
+    assert rec.home_shots == 16.0
+    assert rec.away_shots == 4.0
+    assert rec.home_sot == 7.0
+    assert rec.away_sot == 1.0
+
+
+def test_historical_csv_handles_missing_or_corrupt_xg_and_shots_gracefully():
+    sample_csv = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,HxG,AxG,HS,AS,HST,AST\n"
+        "E0,21/08/2026,Arsenal,Chelsea,2,1,nan,, -3, 8, inf, abc\n"
+        "E0,22/08/2026,Liverpool,Everton,1,0,,0.45,10,5,4,2\n"
+    )
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.text = sample_csv
+    session = MagicMock()
+    session.get.return_value = resp
+
+    records = fetch_historical_csv_matches("PL", ["2627"], session=session)
+
+    assert len(records) == 2
+    r0 = records[0]
+    assert r0.home_goals == 2 and r0.away_goals == 1
+    assert r0.home_xg is None
+    assert r0.away_xg is None
+    assert r0.home_shots is None
+    assert r0.away_shots == 8.0
+    assert r0.home_sot is None
+    assert r0.away_sot is None
+
+    r1 = records[1]
+    assert r1.home_xg is None
+    assert r1.away_xg == 0.45
+    assert r1.home_shots == 10.0
+    assert r1.away_shots == 5.0
+    assert r1.home_sot == 4.0
+    assert r1.away_sot == 2.0

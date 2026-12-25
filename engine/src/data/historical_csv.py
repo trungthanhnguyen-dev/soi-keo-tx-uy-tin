@@ -6,6 +6,7 @@ import csv
 from datetime import date, datetime
 import io
 import logging
+import math
 from typing import Any
 
 import requests
@@ -49,6 +50,21 @@ def _parse_goal(raw: str | None) -> int | None:
             return None
         value = int(as_float)
     return value if value >= 0 else None
+
+
+def _parse_non_negative_float(raw: str | None) -> float | None:
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    if not math.isfinite(value) or value < 0.0:
+        return None
+    return value
 
 
 def fetch_historical_csv_matches(
@@ -108,6 +124,12 @@ def fetch_historical_csv_matches(
                     home_goals=home_goals,
                     away_goals=away_goals,
                     match_date=match_date,
+                    home_xg=_parse_non_negative_float(row.get("HxG")),
+                    away_xg=_parse_non_negative_float(row.get("AxG")),
+                    home_shots=_parse_non_negative_float(row.get("HS")),
+                    away_shots=_parse_non_negative_float(row.get("AS")),
+                    home_sot=_parse_non_negative_float(row.get("HST")),
+                    away_sot=_parse_non_negative_float(row.get("AST")),
                 )
             )
 

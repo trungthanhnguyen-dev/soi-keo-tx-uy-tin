@@ -17,6 +17,12 @@ class MatchRecord:
     home_goals: int
     away_goals: int
     match_date: date
+    home_xg: float | None = None
+    away_xg: float | None = None
+    home_shots: float | None = None
+    away_shots: float | None = None
+    home_sot: float | None = None
+    away_sot: float | None = None
 
 
 def dixon_coles_tau(

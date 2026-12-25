@@ -203,3 +203,67 @@ class SupabaseStore:
             "is_locked": True,
         }
         self._client.table("predictions").update(payload).eq("id", int(prediction_id)).execute()
+
+    def reconcile_reverted_evaluations(self) -> int:
+        """Clear evaluation columns if a previously evaluated match reverted from FINISHED."""
+        evaluated: list[dict[str, Any]] = []
+        page_size = 1000
+        offset = 0
+        while True:
+            resp = (
+                self._client.table("predictions")
+                .select("id, match_id")
+                .not_.is_("evaluated_at", "null")
+                .order("id")
+                .range(offset, offset + page_size - 1)
+                .execute()
+            )
+            batch = resp.data or []
+            evaluated.extend(batch)
+            if len(batch) < page_size:
+                break
+            offset += page_size
+
+        if not evaluated:
+            return 0
+
+        match_ids = sorted({int(row["match_id"]) for row in evaluated})
+        matches_by_id: dict[int, dict[str, Any]] = {}
+        for batch in _chunks(match_ids, size=200):
+            m_resp = (
+                self._client.table("matches")
+                .select("id, status, home_goals, away_goals")
+                .in_("id", batch)
+                .execute()
+            )
+            for row in m_resp.data or []:
+                matches_by_id[int(row["id"])] = row
+
+        ids_to_clear: list[int] = []
+        for pred in evaluated:
+            match = matches_by_id.get(int(pred["match_id"]))
+            if (
+                match is None
+                or match.get("status") != "FINISHED"
+                or match.get("home_goals") is None
+                or match.get("away_goals") is None
+            ):
+                ids_to_clear.append(int(pred["id"]))
+
+        reset_payload = {
+            "actual_outcome": None,
+            "brier_1x2": None,
+            "hit_1x2": None,
+            "hit_over_25": None,
+            "hit_btts": None,
+            "evaluated_at": None,
+        }
+        for batch in _chunks(ids_to_clear, size=200):
+            (
+                self._client.table("predictions")
+                .update(reset_payload)
+                .in_("id", batch)
+                .execute()
+            )
+
+        return len(ids_to_clear)
