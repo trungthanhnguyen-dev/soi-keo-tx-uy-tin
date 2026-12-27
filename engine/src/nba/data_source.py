@@ -161,17 +161,43 @@ def _normalize_utc_iso(raw: str | None) -> str | None:
         return None
 
 
+_LIVE_STATUSES: frozenset[str] = frozenset(
+    {
+        "STATUS_IN_PROGRESS",
+        "STATUS_HALFTIME",
+        "STATUS_END_PERIOD",
+        "STATUS_OVERTIME",
+        "STATUS_DELAYED",
+        "STATUS_SUSPENDED",
+    }
+)
+_SCHEDULED_STATUSES: frozenset[str] = frozenset(
+    {
+        "STATUS_SCHEDULED",
+        "STATUS_TBD",
+        "STATUS_UNSCHEDULED",
+    }
+)
+
+
 def _normalize_status(status_name: str | None, completed: bool) -> str:
     raw = (status_name or "").strip().upper()
-    if completed or raw == "STATUS_FINAL":
-        return "FINISHED"
-    if raw == "STATUS_SCHEDULED":
-        return "SCHEDULED"
     if raw == "STATUS_POSTPONED":
         return "POSTPONED"
     if raw in ("STATUS_CANCELED", "STATUS_CANCELLED"):
         return "CANCELED"
-    return "IN_PLAY"
+    if completed or raw == "STATUS_FINAL":
+        return "FINISHED"
+    if raw in _SCHEDULED_STATUSES:
+        return "SCHEDULED"
+    if raw in _LIVE_STATUSES:
+        return "IN_PLAY"
+    logger.warning(
+        "Unexpected ESPN NBA status %r (completed=%s); defaulting to SCHEDULED.",
+        raw,
+        completed,
+    )
+    return "SCHEDULED"
 
 
 def _clean_optional_str(raw: str | None) -> str | None:

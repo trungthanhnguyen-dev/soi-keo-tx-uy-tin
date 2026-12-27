@@ -459,3 +459,22 @@ def test_sync_nba_workflow_uses_only_supabase_secrets():
     assert "SUPABASE_URL" in text
     assert "SUPABASE_SERVICE_ROLE_KEY" in text
     assert "FOOTBALL_DATA_API_KEY" not in text
+
+
+def test_nba_pipeline_handles_offseason_unpublished_schedule_gracefully_and_raises_midseason():
+    store = InMemoryMultiSportStore()
+    prior_season_only = FakeNbaClient(_make_training_history())  # only season 2027 games
+
+    # August 2027 -> current_nba_season is 2028, schedule CSV not published yet -> graceful no-op
+    aug_now = datetime(2027, 8, 10, 13, 30, tzinfo=timezone.utc)
+    summary = run_nba_sync_pipeline(client=prior_season_only, store=store, now_utc=aug_now)
+    assert summary["status"] == "awaiting_schedule"
+    assert summary["season"] == 2028
+    assert summary["matches_synced"] == 0
+    assert "NBA" in store.leagues
+
+    # Mid-season December 2026 with empty season 2027 -> real outage must still raise RuntimeError
+    dec_now = datetime(2026, 12, 27, 13, 30, tzinfo=timezone.utc)
+    with pytest.raises(RuntimeError, match="No NBA games fetched"):
+        run_nba_sync_pipeline(client=FakeNbaClient([]), store=store, now_utc=dec_now)
+

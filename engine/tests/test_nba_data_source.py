@@ -184,3 +184,45 @@ def test_computes_chronological_rest_days_and_b2b_ignoring_postponed_games():
     assert by_id[404].away_rest_days == 0 and by_id[404].away_b2b is True
     assert by_id[405].home_rest_days == 4 and by_id[405].home_b2b is False
     assert by_id[401].game_date == date(2026, 12, 10)
+
+
+def test_postponed_and_canceled_override_completed_flag_and_tbd_stays_scheduled():
+    sched_csv = (
+        "game_id,date,game_date,season,season_type,neutral_site,status_period,"
+        "status_type_name,status_type_completed,"
+        "home_id,home_abbreviation,home_display_name,home_logo,home_score,"
+        "away_id,away_abbreviation,away_display_name,away_logo,away_score\n"
+        # Day 10: BOS plays LAL (FINAL)
+        "501,2026-12-11T00:00Z,2026-12-10,2027,2,False,4,STATUS_FINAL,True,"
+        "2,BOS,Boston Celtics,,115,13,LAL,Los Angeles Lakers,,105\n"
+        # Day 11: POSTPONED but ESPN set completed=True -> must stay POSTPONED and not trigger B2B
+        "502,2026-12-12T00:00Z,2026-12-11,2027,2,False,0,STATUS_POSTPONED,True,"
+        "2,BOS,Boston Celtics,,0,14,MIA,Miami Heat,,0\n"
+        # Day 12: CANCELED with completed=True -> must stay CANCELED and not trigger B2B
+        "503,2026-12-13T00:00Z,2026-12-12,2027,2,False,0,STATUS_CANCELED,True,"
+        "2,BOS,Boston Celtics,,0,8,DET,Detroit Pistons,,0\n"
+        # Day 13: STATUS_TBD -> must stay SCHEDULED (not IN_PLAY), rest=2 since Day 10
+        "504,2026-12-14T00:00Z,2026-12-13,2027,2,False,0,STATUS_TBD,False,"
+        "2,BOS,Boston Celtics,,0,17,NY,New York Knicks,,0\n"
+        # Live game: STATUS_HALFTIME -> IN_PLAY
+        "505,2026-12-14T02:00Z,2026-12-13,2027,2,False,2,STATUS_HALFTIME,False,"
+        "13,LAL,Los Angeles Lakers,,58,14,MIA,Miami Heat,,54\n"
+    )
+    box_csv = (
+        "game_id,team_abbreviation,field_goals_attempted,free_throws_attempted,"
+        "offensive_rebounds,turnovers,total_turnovers\n"
+    )
+    session = MagicMock()
+    session.get.side_effect = [_mock_response(200, sched_csv), _mock_response(200, box_csv)]
+
+    games = SportsDataverseNbaClient(session=session).fetch_seasons([2027])
+    by_id = {g.game_id: g for g in games}
+
+    assert by_id[502].status == "POSTPONED"
+    assert by_id[502].home_score is None and by_id[502].periods is None
+    assert by_id[503].status == "CANCELED"
+    assert by_id[503].home_score is None and by_id[503].periods is None
+    assert by_id[504].status == "SCHEDULED"
+    assert by_id[504].home_rest_days == 2 and by_id[504].home_b2b is False
+    assert by_id[505].status == "IN_PLAY"
+

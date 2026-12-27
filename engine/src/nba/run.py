@@ -72,6 +72,24 @@ def run_nba_sync_pipeline(
     all_games: list[NbaGameRecord] = list(client.fetch_seasons(seasons))
     current_games = [g for g in all_games if g.season == cur_season]
     if not current_games:
+        if now.month in (8, 9):
+            logger.info(
+                "[NBA] Season %d schedule not published yet during offseason; skipping match sync.",
+                cur_season,
+            )
+            locked_count = store.lock_started_predictions(now, league_code="NBA")
+            reverted_cleared = store.reconcile_reverted_evaluations(league_code="NBA")
+            return {
+                "status": "awaiting_schedule",
+                "league_code": "NBA",
+                "season": cur_season,
+                "matches_synced": 0,
+                "training_games": 0,
+                "locked_count": locked_count,
+                "predictions_written": 0,
+                "evaluated_count": 0,
+                "reverted_cleared": reverted_cleared,
+            }
         raise RuntimeError(
             f"No NBA games fetched for current season {cur_season}; aborting sync."
         )
@@ -142,6 +160,7 @@ def run_nba_sync_pipeline(
         evaluated_count += 1
 
     return {
+        "status": "ok",
         "league_code": "NBA",
         "season": cur_season,
         "matches_synced": len(match_rows),
