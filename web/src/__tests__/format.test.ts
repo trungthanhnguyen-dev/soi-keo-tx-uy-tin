@@ -92,6 +92,7 @@ describe("complementProb, formatBrier, and getTop1x2Pick", () => {
   });
 
   it("formats Brier scores to 3 decimals and rejects invalid values", () => {
+    expect(formatBrier(0)).toBe("0.000");
     expect(formatBrier(0.245)).toBe("0.245");
     expect(formatBrier(0.8168)).toBe("0.817");
     expect(formatBrier(null)).toBe("—");

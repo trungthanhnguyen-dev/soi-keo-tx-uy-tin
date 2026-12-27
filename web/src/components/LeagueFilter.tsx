@@ -1,8 +1,5 @@
 import Link from "next/link";
-import {
-  LEAGUE_SHORT_LABELS,
-  type LeagueCode,
-} from "@/lib/types";
+import { LEAGUE_SHORT_LABELS, type LeagueCode } from "@/lib/types";
 
 const FILTER_ORDER: readonly LeagueCode[] = ["PL", "PD", "SA", "BL1", "FL1"];
 
@@ -10,19 +7,26 @@ interface LeagueFilterProps {
   activeLeague?: LeagueCode;
 }
 
+const FILTER_ITEM_BASE =
+  "inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap rounded-xl border px-1.5 text-[12.5px] font-medium transition-[background-color,border-color,color] duration-150 min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4";
+
+const FILTER_ITEM_ACTIVE =
+  "border-[var(--accent-pitch)] bg-[var(--accent-pitch-soft)] text-[var(--accent-pitch)]";
+
+const FILTER_ITEM_INACTIVE =
+  "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]";
+
 export function LeagueFilter({ activeLeague }: LeagueFilterProps) {
   return (
     <nav
       aria-label="Lọc theo giải đấu"
-      className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+      className="grid grid-cols-3 gap-1.5 min-[360px]:gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2"
     >
       <Link
         href="/"
         aria-current={!activeLeague ? "page" : undefined}
-        className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ${
-          !activeLeague
-            ? "reef-gradient-fill border-transparent text-white shadow-xs"
-            : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+        className={`${FILTER_ITEM_BASE} ${
+          !activeLeague ? FILTER_ITEM_ACTIVE : FILTER_ITEM_INACTIVE
         }`}
       >
         Tất cả
@@ -35,10 +39,8 @@ export function LeagueFilter({ activeLeague }: LeagueFilterProps) {
             key={code}
             href={`/?league=${code}`}
             aria-current={isActive ? "page" : undefined}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ${
-              isActive
-                ? "reef-gradient-fill border-transparent text-white shadow-xs"
-                : "border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+            className={`${FILTER_ITEM_BASE} ${
+              isActive ? FILTER_ITEM_ACTIVE : FILTER_ITEM_INACTIVE
             }`}
           >
             {LEAGUE_SHORT_LABELS[code]}
