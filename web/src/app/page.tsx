@@ -1,6 +1,8 @@
 import { AlertCircle, Calendar } from "lucide-react";
+import { FeaturedMatch } from "@/components/FeaturedMatch";
 import { LeagueFilter } from "@/components/LeagueFilter";
 import { MatchCard } from "@/components/MatchCard";
+import { pickFeaturedMatch } from "@/lib/featured-match";
 import {
   getUpcomingMatches,
   groupMatchesByVietnamDate,
@@ -19,8 +21,12 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const params = await searchParams;
   const activeLeague = normalizeLeagueCode(params.league);
   const configured = isSupabaseConfigured();
-  const matches = configured ? await getUpcomingMatches(activeLeague) : [];
+  const now = new Date();
+  const matches = configured ? await getUpcomingMatches(activeLeague, now) : [];
   const grouped = groupMatchesByVietnamDate(matches);
+
+  const firstGroup = grouped[0];
+  const featured = firstGroup ? pickFeaturedMatch(firstGroup.matches, now) : null;
 
   return (
     <div className="space-y-6">
@@ -59,7 +65,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       )}
 
       {configured && grouped.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
           <Calendar
             className="mx-auto h-8 w-8 text-[var(--ink-muted)]"
             aria-hidden="true"
@@ -74,25 +80,60 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           </p>
         </div>
       ) : (
-        <div className="space-y-7">
-          {grouped.map((group) => (
-            <section key={group.dateLabel} className="space-y-3">
-              <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
-                <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
-                  {group.dateLabel}
-                </h2>
-                <span className="text-xs text-[var(--ink-muted)] tabular-nums">
-                  {group.matches.length} trận
-                </span>
-              </div>
+        <div className="space-y-8">
+          {grouped.map((group, groupIndex) => {
+            const isFirstGroup = groupIndex === 0;
+            const groupFeatured = isFirstGroup ? featured : null;
+            const regularMatches = groupFeatured
+              ? group.matches.filter((m) => m.id !== groupFeatured.id)
+              : group.matches;
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {group.matches.map((match) => (
-                  <MatchCard key={match.id} match={match} />
-                ))}
-              </div>
-            </section>
-          ))}
+            return (
+              <section key={group.dateLabel} className="space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+                  <h2 className="inline-flex min-w-0 items-center gap-2 text-base font-bold text-[var(--ink-primary)]">
+                    <Calendar
+                      className="h-4 w-4 shrink-0 text-[var(--accent-pitch)]"
+                      aria-hidden="true"
+                    />
+                    <span className="[overflow-wrap:break-word]">
+                      {group.dateLabel}
+                    </span>
+                  </h2>
+                  <span className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+                    {group.matches.length} trận
+                  </span>
+                </div>
+
+                {groupFeatured && <FeaturedMatch match={groupFeatured} />}
+
+                {regularMatches.length > 0 && (
+                  <div className="space-y-3">
+                    {groupFeatured && (
+                      <div className="flex items-center justify-between gap-2 pt-2">
+                        <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
+                          <Calendar
+                            className="h-4 w-4 shrink-0 text-[var(--accent-pitch)]"
+                            aria-hidden="true"
+                          />
+                          <span>Các trận khác</span>
+                        </h3>
+                        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+                          {regularMatches.length} trận
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      {regularMatches.map((match) => (
+                        <MatchCard key={match.id} match={match} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
     </div>
