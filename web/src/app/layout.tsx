@@ -12,9 +12,9 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "Soi Kèo TX Uy Tín | Xác suất bóng đá Top 5 châu Âu",
+  title: "Soi Kèo TX Uy Tín | Xác suất Bóng đá & NBA",
   description:
-    "Bảng xác suất trước trận (1X2, Tài/Xỉu, BTTS, Top 6 tỉ số) và Fair Odds cho Top 5 giải vô địch châu Âu.",
+    "Bảng xác suất trước trận và Fair Odds cho Top 5 giải bóng đá châu Âu (1X2, Tài/Xỉu, BTTS, Top 6 tỉ số) và NBA (Đội thắng, Chấp điểm, Tổng điểm).",
 };
 
 export default function RootLayout({

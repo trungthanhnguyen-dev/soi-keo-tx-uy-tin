@@ -139,3 +139,43 @@ export function getBinaryPick(
   }
   return { label: negativeLabel, prob: complementProb(probPositive) };
 }
+
+export function formatExpectedScore(score: number | null | undefined): string {
+  if (score == null || !Number.isFinite(score) || score < 0) {
+    return "—";
+  }
+  return score.toFixed(1);
+}
+
+export function formatSpreadLine(line: number | null | undefined): string {
+  if (line == null || !Number.isFinite(line)) {
+    return "—";
+  }
+  const rounded = Number(line.toFixed(1));
+  if (rounded === 0) {
+    return "0.0";
+  }
+  return rounded > 0 ? `+${rounded.toFixed(1)}` : rounded.toFixed(1);
+}
+
+export function formatSignedPoints(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(val)) {
+    return "—";
+  }
+  if (Number.isInteger(val)) {
+    if (val === 0) return "0";
+    return val > 0 ? `+${val}` : `${val}`;
+  }
+  const rounded = Number(val.toFixed(1));
+  if (rounded === 0) {
+    return "0.0";
+  }
+  return rounded > 0 ? `+${rounded.toFixed(1)}` : rounded.toFixed(1);
+}
+
+export function formatMae(val: number | null | undefined): string {
+  if (val == null || !Number.isFinite(val) || val < 0) {
+    return "—";
+  }
+  return `${val.toFixed(1)} điểm`;
+}

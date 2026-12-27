@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertCircle, BarChart3, Check, X } from "lucide-react";
+import { NbaAccuracySection } from "@/components/NbaAccuracySection";
+import { SportStatusNotice } from "@/components/SportStatusNotice";
 import { isValid1x2Probabilities } from "@/lib/featured-match";
 import {
   formatBrier,
@@ -14,6 +16,11 @@ import {
   getAccuracySummary,
   getEvaluatedHistory,
 } from "@/lib/queries";
+import {
+  getNbaAccuracySummary,
+  getNbaEvaluatedHistory,
+  normalizeAccuracyTab,
+} from "@/lib/sport-queries";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { LEAGUE_SHORT_LABELS } from "@/lib/types";
 
@@ -22,8 +29,12 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Độ chính xác mô hình | Soi Kèo TX Uy Tín",
   description:
-    "Thống kê tỉ lệ đoán đúng 1X2, Tài/Xỉu 2.5, BTTS và điểm Brier trung bình trên các trận đã kết thúc.",
+    "Thống kê tỉ lệ đoán đúng và điểm Brier cho mô hình bóng đá và NBA trên các trận đã kết thúc.",
 };
+
+interface AccuracyPageProps {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}
 
 function HitBadge({ hit }: { hit: boolean | null }) {
   if (hit === true) {
@@ -49,7 +60,72 @@ function HitBadge({ hit }: { hit: boolean | null }) {
   );
 }
 
-export default async function AccuracyPage() {
+export default async function AccuracyPage({ searchParams }: AccuracyPageProps) {
+  const params = await searchParams;
+  const activeTab = normalizeAccuracyTab(params.tab);
+
+  if (activeTab === "nba") {
+    const [summaryResult, historyResult] = await Promise.all([
+      getNbaAccuracySummary(),
+      getNbaEvaluatedHistory(20),
+    ]);
+
+    const blockingStatus =
+      summaryResult.status !== "ok"
+        ? summaryResult
+        : historyResult.status !== "ok"
+          ? historyResult
+          : null;
+
+    return (
+      <div className="space-y-6">
+        <section className="space-y-4">
+          <div className="space-y-1">
+            <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl [overflow-wrap:break-word]">
+              Theo dõi độ chính xác
+            </h1>
+            <p className="text-sm text-[var(--ink-secondary)]">
+              Chấm điểm tự động các dự đoán NBA đã khóa trước giờ bóng ném sau
+              khi trận đấu kết thúc.
+            </p>
+          </div>
+
+          <nav
+            aria-label="Chọn bộ môn độ chính xác"
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
+          >
+            <Link
+              href="/accuracy"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent px-4 text-sm font-medium text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            >
+              Bóng đá
+            </Link>
+            <Link
+              href="/accuracy?tab=nba"
+              aria-current="page"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--accent-pitch)] bg-[var(--accent-pitch-soft)] px-4 text-sm font-semibold text-[var(--accent-pitch)]"
+            >
+              NBA
+            </Link>
+          </nav>
+        </section>
+
+        {blockingStatus ? (
+          <SportStatusNotice
+            status={blockingStatus.status as "unconfigured" | "schema_missing" | "error"}
+            scopeLabel="NBA"
+            errorMessage={blockingStatus.errorMessage}
+          />
+        ) : (
+          <NbaAccuracySection
+            summary={summaryResult.data}
+            recentRows={historyResult.data}
+          />
+        )}
+      </div>
+    );
+  }
+
   const configured = isSupabaseConfigured();
   const [summary, recentRows] = configured
     ? await Promise.all([getAccuracySummary(), getEvaluatedHistory(20)])
@@ -85,14 +161,35 @@ export default async function AccuracyPage() {
 
   return (
     <div className="space-y-6">
-      <section className="space-y-1">
-        <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl [overflow-wrap:break-word]">
-          Theo dõi độ chính xác
-        </h1>
-        <p className="text-sm text-[var(--ink-secondary)]">
-          Chấm điểm tự động các dự đoán đã khóa trước giờ bóng lăn sau khi trận
-          đấu kết thúc.
-        </p>
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl [overflow-wrap:break-word]">
+            Theo dõi độ chính xác
+          </h1>
+          <p className="text-sm text-[var(--ink-secondary)]">
+            Chấm điểm tự động các dự đoán đã khóa trước giờ bóng lăn sau khi
+            trận đấu kết thúc.
+          </p>
+        </div>
+
+        <nav
+          aria-label="Chọn bộ môn độ chính xác"
+          className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
+        >
+          <Link
+            href="/accuracy"
+            aria-current="page"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--accent-pitch)] bg-[var(--accent-pitch-soft)] px-4 text-sm font-semibold text-[var(--accent-pitch)]"
+          >
+            Bóng đá
+          </Link>
+          <Link
+            href="/accuracy?tab=nba"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent px-4 text-sm font-medium text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+          >
+            NBA
+          </Link>
+        </nav>
       </section>
 
       {!configured && (
@@ -121,7 +218,7 @@ export default async function AccuracyPage() {
         {summaryCards.map((card, index) => (
           <div
             key={card.label}
-            className={`flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
+            className={`flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
               index === summaryCards.length - 1
                 ? "col-span-2 md:col-span-2 lg:col-span-1"
                 : ""
@@ -133,7 +230,7 @@ export default async function AccuracyPage() {
             <p className="mt-2 text-2xl font-bold tracking-tight text-[var(--ink-primary)] tabular-nums">
               {card.value}
             </p>
-            <p className="mt-1.5 text-xs leading-snug text-[var(--ink-muted)]">
+            <p className="mt-auto pt-1.5 text-xs leading-snug text-[var(--ink-muted)]">
               {card.hint}
             </p>
           </div>

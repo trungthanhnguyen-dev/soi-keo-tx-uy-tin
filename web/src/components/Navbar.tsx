@@ -2,12 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Calendar } from "lucide-react";
+import { BarChart3, Calendar, Dribbble } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Lịch đấu", icon: Calendar },
-  { href: "/accuracy", label: "Độ chính xác", icon: BarChart3 },
+  {
+    href: "/",
+    label: "Bóng đá",
+    icon: Calendar,
+    isActive: (pathname: string) =>
+      pathname === "/" || pathname.startsWith("/match/"),
+  },
+  {
+    href: "/sports/nba",
+    label: "NBA",
+    icon: Dribbble,
+    isActive: (pathname: string) => pathname.startsWith("/sports/nba"),
+  },
+  {
+    href: "/accuracy",
+    label: "Độ chính xác",
+    icon: BarChart3,
+    isActive: (pathname: string) => pathname.startsWith("/accuracy"),
+  },
 ] as const;
 
 export function Navbar() {
@@ -15,52 +32,45 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-header)] backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-1 px-2 min-[360px]:gap-1.5 min-[360px]:px-2.5 sm:gap-4 sm:px-6">
+      {/* Row 1: brand + desktop nav + theme toggle */}
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6">
         <Link
           href="/"
           aria-label="Soi Kèo TX Uy Tín, trang chủ"
-          className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-lg text-[var(--ink-primary)] min-[360px]:gap-1.5 min-[360px]:pr-1 sm:gap-2.5"
+          className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-lg text-[var(--ink-primary)] sm:gap-2.5"
         >
           <span
             aria-hidden="true"
-            className="brand-tx-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold shadow-xs min-[360px]:h-7 min-[360px]:w-7 min-[360px]:rounded-lg min-[360px]:text-xs sm:h-8 sm:w-8 sm:text-[13px]"
+            className="brand-tx-badge flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold shadow-xs sm:h-8 sm:w-8 sm:text-[13px]"
           >
             TX
           </span>
-          <span className="truncate text-xs font-bold tracking-tight min-[360px]:text-sm sm:text-base">
+          <span className="truncate text-sm font-bold tracking-tight sm:text-base">
             Soi Kèo TX Uy Tín
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-0.5 min-[360px]:gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <nav
             aria-label="Điều hướng chính"
-            className="flex items-center gap-0.5 min-[360px]:gap-1 sm:gap-1.5"
+            className="hidden items-center gap-1.5 sm:flex"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive =
-                item.href === "/"
-                  ? pathname === "/" || pathname.startsWith("/match/")
-                  : pathname.startsWith(item.href);
-
+              const active = item.isActive(pathname);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  title={item.label}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border text-sm font-medium transition-[background-color,border-color,color] duration-150 sm:px-3.5 ${
-                    isActive
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 text-sm font-medium transition-[background-color,border-color,color] duration-150 ${
+                    active
                       ? "border-[var(--accent-pitch-border-soft)] bg-[var(--accent-pitch-soft)] text-[var(--accent-pitch)]"
                       : "border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
-                  <Icon
-                    className="h-[18px] w-[18px] shrink-0 sm:h-4 sm:w-4"
-                    aria-hidden="true"
-                  />
-                  <span className="sr-only sm:not-sr-only">{item.label}</span>
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
@@ -69,6 +79,32 @@ export function Navbar() {
           <ThemeToggle />
         </div>
       </div>
+
+      {/* Row 2 (mobile < 640px): visible Vietnamese labels with >= 44px touch targets */}
+      <nav
+        aria-label="Điều hướng chính trên điện thoại"
+        className="grid grid-cols-3 gap-1 border-t border-[var(--border-subtle)] px-2 py-1.5 sm:hidden"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = item.isActive(pathname);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex min-h-11 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-1 text-[12px] font-medium transition-[background-color,border-color,color] duration-150 min-[360px]:gap-1.5 min-[360px]:px-2 min-[360px]:text-[13px] ${
+                active
+                  ? "border-[var(--accent-pitch-border-soft)] bg-[var(--accent-pitch-soft)] text-[var(--accent-pitch)]"
+                  : "border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }
