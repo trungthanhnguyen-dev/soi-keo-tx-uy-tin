@@ -18,9 +18,6 @@ interface NbaMatchDetailViewProps {
   match: NbaMatchWithPrediction;
 }
 
-const STADIUM_OVERLAY_GRADIENT =
-  "linear-gradient(180deg, rgba(9, 22, 36, 0.72) 0%, rgba(9, 22, 36, 0.56) 50%, rgba(9, 22, 36, 0.92) 100%)";
-
 function formatStageLabel(stage: string | null): string | null {
   if (stage === "PLAY_IN") return "Play-In";
   if (stage === "PLAYOFFS") return "Playoffs";
@@ -91,14 +88,18 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
       </div>
 
       {/* Match Header */}
-      <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <section className="cobalt-card overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div
           className="relative bg-[#091624] bg-cover bg-center px-3 py-5 text-[#F6F9FF] sm:px-6 sm:py-7"
-          style={{ backgroundImage: STADIUM_OVERLAY_GRADIENT }}
+          style={{ backgroundImage: "var(--hero-overlay)" }}
         >
           <div className="relative z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-[#E5EDF7] sm:text-[13px]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#F6F9FF] tabular-nums">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-[#37E3AE]" aria-hidden="true" />
+              <Clock
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: "var(--hero-accent)" }}
+                aria-hidden="true"
+              />
               {formatVietnamTime(match.utc_date)}
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -125,7 +126,14 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
                       Kết thúc
                     </span>
                     {overtimeLabel && (
-                      <span className="rounded-md border border-[#37E3AE]/50 bg-[#103235] px-2 py-0.5 text-[11px] font-semibold text-[#37E3AE]">
+                      <span
+                        className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: "var(--hero-ot-bg)",
+                          borderColor: "var(--hero-ot-border)",
+                          color: "var(--hero-ot-ink)",
+                        }}
+                      >
                         {overtimeLabel}
                       </span>
                     )}
@@ -221,7 +229,7 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
       </section>
 
       {!prediction ? (
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] px-5 py-8 text-center text-[var(--accent-warn)]">
+        <section className="cobalt-card border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] px-5 py-8 text-center text-[var(--accent-warn)]">
           <h2 className="text-base font-semibold">
             Đang chờ cập nhật xác suất
           </h2>
@@ -233,7 +241,7 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
       ) : (
         <div className="space-y-4">
           {/* 1. Moneyline (2-way) */}
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+          <section className="cobalt-card border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
             <h2 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
               Đội thắng (Moneyline)
             </h2>
@@ -301,7 +309,7 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
           {/* 2 & 3. Point Spread & Totals */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Point Spread */}
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+            <section className="cobalt-card border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
                   Kèo chấp điểm (Spread)
@@ -389,7 +397,7 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
             </section>
 
             {/* Totals */}
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
+            <section className="cobalt-card border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
                   Tài / Xỉu tổng điểm
@@ -471,7 +479,7 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
           </div>
 
           {/* Model Footer Metadata */}
-          <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 text-xs text-[var(--ink-secondary)] sm:px-5">
+          <footer className="cobalt-card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 text-xs text-[var(--ink-secondary)] sm:px-5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span>
                 Cập nhật lúc:{" "}
@@ -488,7 +496,7 @@ export function NbaMatchDetailView({ match }: NbaMatchDetailViewProps) {
             </div>
 
             {prediction.is_locked && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-hit-soft)] px-2.5 py-1 font-semibold text-[var(--accent-pitch)]">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-hit-soft)] px-2.5 py-1 font-semibold text-[var(--accent-hit)]">
                 <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Đã khóa trước giờ bóng ném</span>
               </span>

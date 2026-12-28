@@ -39,7 +39,7 @@ interface AccuracyPageProps {
 function HitBadge({ hit }: { hit: boolean | null }) {
   if (hit === true) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-pitch)]">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-hit)]">
         <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>Đúng</span>
       </span>
@@ -80,11 +80,11 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
     return (
       <div className="space-y-6">
         <section className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl [overflow-wrap:break-word]">
+          <div className="space-y-1.5">
+            <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[28px] [overflow-wrap:break-word]">
               Theo dõi độ chính xác
             </h1>
-            <p className="text-sm text-[var(--ink-secondary)]">
+            <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
               Chấm điểm tự động các dự đoán NBA đã khóa trước giờ bóng ném sau
               khi trận đấu kết thúc.
             </p>
@@ -92,18 +92,18 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
 
           <nav
             aria-label="Chọn bộ môn độ chính xác"
-            className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
+            className="accuracy-tab-bar"
           >
             <Link
               href="/accuracy"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent px-4 text-sm font-medium text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              className="league-tab inline-flex min-h-11 items-center justify-center px-4 text-sm font-medium"
             >
               Bóng đá
             </Link>
             <Link
               href="/accuracy?tab=nba"
               aria-current="page"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--accent-pitch)] bg-[var(--accent-pitch-soft)] px-4 text-sm font-semibold text-[var(--accent-pitch)]"
+              className="league-tab league-tab--active inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold"
             >
               NBA
             </Link>
@@ -162,11 +162,11 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
   return (
     <div className="space-y-6">
       <section className="space-y-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl [overflow-wrap:break-word]">
+        <div className="space-y-1.5">
+          <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[28px] [overflow-wrap:break-word]">
             Theo dõi độ chính xác
           </h1>
-          <p className="text-sm text-[var(--ink-secondary)]">
+          <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
             Chấm điểm tự động các dự đoán đã khóa trước giờ bóng lăn sau khi
             trận đấu kết thúc.
           </p>
@@ -174,18 +174,18 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
 
         <nav
           aria-label="Chọn bộ môn độ chính xác"
-          className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
+          className="accuracy-tab-bar"
         >
           <Link
             href="/accuracy"
             aria-current="page"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--accent-pitch)] bg-[var(--accent-pitch-soft)] px-4 text-sm font-semibold text-[var(--accent-pitch)]"
+            className="league-tab league-tab--active inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold"
           >
             Bóng đá
           </Link>
           <Link
             href="/accuracy?tab=nba"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-transparent px-4 text-sm font-medium text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            className="league-tab inline-flex min-h-11 items-center justify-center px-4 text-sm font-medium"
           >
             NBA
           </Link>
@@ -195,7 +195,7 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
       {!configured && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
+          className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
@@ -218,7 +218,7 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
         {summaryCards.map((card, index) => (
           <div
             key={card.label}
-            className={`flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
+            className={`cobalt-card flex flex-col border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
               index === summaryCards.length - 1
                 ? "col-span-2 md:col-span-2 lg:col-span-1"
                 : ""
@@ -238,7 +238,7 @@ export default async function AccuracyPage({ searchParams }: AccuracyPageProps) 
       </section>
 
       {/* Recent 20 Evaluated Matches */}
-      <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <section className="cobalt-card overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
           <h2 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
             20 trận chấm điểm gần nhất

@@ -44,6 +44,14 @@ describe("NBA fixture HTML rendering", () => {
       })
     );
     expect(pendingHtml).toContain("Đang chờ cập nhật xác suất");
+
+    const liveHorizontalHtml = renderToStaticMarkup(
+      React.createElement(NbaMatchCard, {
+        match: { ...NBA_SAMPLE_MATCH, status: "IN_PLAY" },
+        layout: "horizontal",
+      })
+    );
+    expect(liveHorizontalHtml).toContain("Đang đấu");
   });
 
   it("renders opposite spread signs, anchor highlight, lock, neutral site, and OT on detail view", () => {

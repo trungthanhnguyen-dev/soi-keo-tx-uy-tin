@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 export interface TeamCrestProps {
   name: string;
   src: string | null;
-  size?: "sm" | "lg";
+  size?: "sm" | "md" | "lg";
   tone?: "default" | "overlay";
 }
 
@@ -34,12 +34,14 @@ export function TeamCrest({
   const sizeClasses =
     size === "lg"
       ? "h-12 w-12 text-base sm:h-14 sm:w-14 sm:text-lg"
-      : "h-6 w-6 text-[11px]";
-  const dimension = size === "lg" ? 56 : 24;
+      : size === "md"
+        ? "h-8 w-8 text-xs"
+        : "h-6 w-6 text-[11px]";
+  const dimension = size === "lg" ? 56 : size === "md" ? 32 : 24;
 
   const fallbackToneClasses =
     tone === "overlay"
-      ? "border-white/25 bg-white/15 text-[#F6F9FF] backdrop-blur-xs"
+      ? "border-white/25 bg-white/15 text-[#F6F9FF]"
       : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]";
 
   if (normalizedSrc && failedSrc !== normalizedSrc) {
