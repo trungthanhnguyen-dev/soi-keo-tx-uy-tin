@@ -20,7 +20,7 @@ export function SportStatusNotice({
     return (
       <div
         role="status"
-        className="flex items-start gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
+        className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
       >
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="space-y-1">
@@ -40,7 +40,7 @@ export function SportStatusNotice({
     return (
       <div
         role="status"
-        className="flex items-start gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-5 text-sm text-[var(--accent-warn)]"
+        className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-5 text-sm text-[var(--accent-warn)]"
       >
         <Database className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="space-y-1.5">
@@ -62,7 +62,7 @@ export function SportStatusNotice({
     return (
       <div
         role="alert"
-        className="flex items-start gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--accent-miss-soft)] p-5 text-sm text-[var(--accent-miss)]"
+        className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-miss-soft)] p-5 text-sm text-[var(--accent-miss)]"
       >
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="space-y-1.5">
@@ -84,7 +84,7 @@ export function SportStatusNotice({
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
+    <div className="cobalt-card border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
       <Calendar
         className="mx-auto h-8 w-8 text-[var(--ink-muted)]"
         aria-hidden="true"

@@ -22,7 +22,7 @@ interface NbaAccuracySectionProps {
 function HitBadge({ hit }: { hit: boolean | null }) {
   if (hit === true) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-pitch)]">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-hit)]">
         <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>Đúng</span>
       </span>
@@ -92,7 +92,7 @@ export function NbaAccuracySection({
         {summaryCards.map((card, index) => (
           <div
             key={card.label}
-            className={`flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
+            className={`cobalt-card flex flex-col border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
               index === summaryCards.length - 1
                 ? "col-span-2 md:col-span-2 lg:col-span-1"
                 : ""
@@ -111,7 +111,7 @@ export function NbaAccuracySection({
         ))}
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <section className="cobalt-card overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
           <h2 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
             20 trận NBA chấm điểm gần nhất

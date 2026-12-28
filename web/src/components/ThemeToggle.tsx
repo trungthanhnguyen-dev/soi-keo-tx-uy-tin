@@ -77,9 +77,18 @@ export function ThemeToggle() {
 
   const handleToggle = () => {
     const next = getNextTheme(getCurrentEffectiveTheme());
-    document.documentElement.setAttribute("data-theme", next);
+    const root = document.documentElement;
+    root.classList.add("theme-switching");
+    root.setAttribute("data-theme", next);
     writeStoredTheme(getBrowserStorage(), next);
+    // Flush styles atomically before re-enabling hover transitions so no element stalls mid-theme
+    void root.getBoundingClientRect();
     setTheme(next);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        root.classList.remove("theme-switching");
+      });
+    });
   };
 
   const label =
@@ -95,7 +104,7 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-label={label}
       title={label}
-      className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+      className="theme-toggle-btn inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
     >
       <Sun
         className="theme-icon-sun h-[18px] w-[18px] shrink-0"

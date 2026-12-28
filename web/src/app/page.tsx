@@ -31,11 +31,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   return (
     <div className="space-y-6">
       <section className="space-y-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl [overflow-wrap:break-word]">
-            Lịch thi đấu &amp; xác suất trước trận
+        <div className="space-y-1.5">
+          <h1 className="text-[22px] font-bold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[28px] [overflow-wrap:break-word]">
+            Lịch thi đấu và xác suất trước trận
           </h1>
-          <p className="text-sm text-[var(--ink-secondary)]">
+          <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
             {activeLeague
               ? `Đang lọc giải ${LEAGUE_DISPLAY_NAMES[activeLeague]}, giờ hiển thị theo Việt Nam (UTC+7).`
               : "Top 5 giải vô địch châu Âu. Xác suất suy ra từ cùng một ma trận tỉ số, giờ Việt Nam (UTC+7)."}
@@ -48,7 +48,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       {!configured && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
+          className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
@@ -65,7 +65,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       )}
 
       {configured && grouped.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
+        <div className="cobalt-card border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
           <Calendar
             className="mx-auto h-8 w-8 text-[var(--ink-muted)]"
             aria-hidden="true"
@@ -87,11 +87,15 @@ export default async function HomePage({ searchParams }: HomePageProps) {
             const regularMatches = groupFeatured
               ? group.matches.filter((m) => m.id !== groupFeatured.id)
               : group.matches;
+            const gridClasses =
+              regularMatches.length === 2
+                ? "adaptive-group-2"
+                : "grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3";
 
             return (
               <section key={group.dateLabel} className="space-y-4">
                 <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
-                  <h2 className="inline-flex min-w-0 items-center gap-2 text-base font-bold text-[var(--ink-primary)]">
+                  <h2 className="inline-flex min-w-0 items-center gap-2 text-base font-bold tracking-[-0.01em] text-[var(--ink-primary)]">
                     <Calendar
                       className="h-4 w-4 shrink-0 text-[var(--accent-pitch)]"
                       aria-hidden="true"
@@ -124,11 +128,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                      {regularMatches.map((match) => (
-                        <MatchCard key={match.id} match={match} />
-                      ))}
-                    </div>
+                    {regularMatches.length === 1 ? (
+                      <div className="adaptive-group-1">
+                        <MatchCard match={regularMatches[0]} layout="horizontal" />
+                      </div>
+                    ) : (
+                      <div className={gridClasses}>
+                        {regularMatches.map((match) => (
+                          <MatchCard key={match.id} match={match} />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </section>
