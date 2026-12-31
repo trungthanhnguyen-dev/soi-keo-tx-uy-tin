@@ -22,12 +22,13 @@ export function getNextTheme(current: Theme): Theme {
 
 export function resolveEffectiveTheme(
   manualTheme: Theme | null,
-  prefersDark: boolean
+  _prefersDark?: boolean
 ): Theme {
+  void _prefersDark;
   if (manualTheme) {
     return manualTheme;
   }
-  return prefersDark ? "dark" : "light";
+  return "dark";
 }
 
 export function readStoredTheme(storage: StorageLike | null | undefined): Theme | null {
@@ -57,7 +58,8 @@ export function writeStoredTheme(
 }
 
 /**
- * Runs synchronously in <head> before first paint so a saved manual choice
- * applies immediately without flashing the wrong background.
+ * Runs synchronously in <head> before first paint.
+ * Dark theme is the default whenever no valid manual preference is saved,
+ * so the page never flashes white on load even if the OS prefers light.
  */
-export const THEME_INIT_SCRIPT = `(function(){try{var v=window.localStorage.getItem("${THEME_STORAGE_KEY}");if(v==="light"||v==="dark"){document.documentElement.setAttribute("data-theme",v);}}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var v=window.localStorage.getItem("${THEME_STORAGE_KEY}");if(v==="light"||v==="dark"){document.documentElement.setAttribute("data-theme",v);}else{document.documentElement.setAttribute("data-theme","dark");}}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`;

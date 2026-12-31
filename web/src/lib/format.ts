@@ -46,6 +46,93 @@ export function formatPercent(prob: number | null | undefined): string {
   return `${(prob * 100).toFixed(1)}%`;
 }
 
+export function formatWholePercent(prob: number | null | undefined): string {
+  if (prob == null || !Number.isFinite(prob) || prob < 0 || prob > 1) {
+    return "—";
+  }
+  return `${Math.round(prob * 100)}%`;
+}
+
+/**
+ * Rounds a valid probability tuple (summing to ~1) into integer percentages
+ * using the largest-remainder method so displayed whole labels always sum to 100%.
+ * Missing or invalid entries stay null (never coerced to 0).
+ */
+export function roundPercentagesToHundred(
+  probs: ReadonlyArray<number | null | undefined>
+): Array<number | null> {
+  const validFlags = probs.map(
+    (p): p is number =>
+      p != null && Number.isFinite(p) && p >= 0 && p <= 1
+  );
+
+  if (probs.length === 0 || !validFlags.every(Boolean)) {
+    return probs.map((p) =>
+      p != null && Number.isFinite(p) && p >= 0 && p <= 1
+        ? Math.round(p * 100)
+        : null
+    );
+  }
+
+  const values = probs as number[];
+  const sum = values.reduce((acc, v) => acc + v, 0);
+  if (Math.abs(sum - 1) > 0.002) {
+    return values.map((v) => Math.round(v * 100));
+  }
+
+  const scaled = values.map((v) => v * 100);
+  const floors = scaled.map((v) => Math.floor(v));
+  let remainderUnits = 100 - floors.reduce((acc, v) => acc + v, 0);
+
+  if (remainderUnits > 0) {
+    const order = scaled
+      .map((v, index) => ({
+        index,
+        fraction: v - floors[index],
+        raw: values[index],
+      }))
+      .sort((a, b) => {
+        if (Math.abs(b.fraction - a.fraction) > 1e-12) {
+          return b.fraction - a.fraction;
+        }
+        if (b.raw !== a.raw) {
+          return b.raw - a.raw;
+        }
+        return a.index - b.index;
+      });
+
+    for (let i = 0; i < order.length && remainderUnits > 0; i += 1) {
+      floors[order[i].index] += 1;
+      remainderUnits -= 1;
+    }
+  } else if (remainderUnits < 0) {
+    const order = scaled
+      .map((v, index) => ({
+        index,
+        fraction: v - floors[index],
+        raw: values[index],
+      }))
+      .sort((a, b) => {
+        if (Math.abs(a.fraction - b.fraction) > 1e-12) {
+          return a.fraction - b.fraction;
+        }
+        if (a.raw !== b.raw) {
+          return a.raw - b.raw;
+        }
+        return a.index - b.index;
+      });
+
+    for (let i = 0; i < order.length && remainderUnits < 0; i += 1) {
+      if (floors[order[i].index] > 0) {
+        floors[order[i].index] -= 1;
+        remainderUnits += 1;
+      }
+    }
+  }
+
+  return floors;
+}
+
 export function formatFairOdds(prob: number | null | undefined): string {
   if (
     prob == null ||

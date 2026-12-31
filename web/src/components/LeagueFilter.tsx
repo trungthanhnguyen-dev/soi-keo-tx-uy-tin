@@ -1,50 +1,68 @@
 import Link from "next/link";
-import { LEAGUE_SHORT_LABELS, type LeagueCode } from "@/lib/types";
+import {
+  LEAGUE_DISPLAY_NAMES,
+  LEAGUE_FILTER_LABELS,
+  type LeagueCode,
+} from "@/lib/types";
 
 const FILTER_ORDER: readonly LeagueCode[] = ["PL", "PD", "SA", "BL1", "FL1"];
 
 interface LeagueFilterProps {
   activeLeague?: LeagueCode;
+  selectedDateKey?: string;
+  matchCount: number;
 }
 
-const FILTER_ITEM_BASE =
-  "league-tab inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-1.5 text-[12.5px] font-medium min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4";
+function buildFilterHref(league?: LeagueCode, dateKey?: string): string {
+  const params = new URLSearchParams();
+  if (league) params.set("league", league);
+  if (dateKey) params.set("date", dateKey);
+  const qs = params.toString();
+  return qs ? `/?${qs}` : "/";
+}
 
-export function LeagueFilter({ activeLeague }: LeagueFilterProps) {
+export function LeagueFilter({
+  activeLeague,
+  selectedDateKey,
+  matchCount,
+}: LeagueFilterProps) {
   return (
-    <nav
-      aria-label="Lọc theo giải đấu"
-      className="league-tab-bar grid grid-cols-3 gap-1.5 pb-0 min-[360px]:gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-1"
-    >
-      <Link
-        href="/"
-        aria-current={!activeLeague ? "page" : undefined}
-        className={`${FILTER_ITEM_BASE} ${!activeLeague ? "league-tab--active" : ""}`}
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-[360px]:gap-x-3">
+      <nav
+        aria-label="Lọc theo giải đấu"
+        className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-[360px]:gap-x-3.5 sm:gap-x-5"
       >
-        Tất cả
-      </Link>
+        <Link
+          href={buildFilterHref(undefined, selectedDateKey)}
+          aria-current={!activeLeague ? "page" : undefined}
+          className={`text-filter-tab min-h-8 text-[12px] font-medium min-[360px]:text-[13px] ${
+            !activeLeague ? "text-filter-tab--active" : ""
+          }`}
+        >
+          Tất cả
+        </Link>
 
-      {FILTER_ORDER.map((code) => {
-        const isActive = activeLeague === code;
-        const shortLabel = LEAGUE_SHORT_LABELS[code];
-        return (
-          <Link
-            key={code}
-            href={`/?league=${code}`}
-            aria-current={isActive ? "page" : undefined}
-            className={`${FILTER_ITEM_BASE} ${isActive ? "league-tab--active" : ""}`}
-          >
-            {code === "PL" ? (
-              <>
-                <span className="league-pl-short">{shortLabel}</span>
-                <span className="league-pl-full">Ngoại hạng Anh</span>
-              </>
-            ) : (
-              shortLabel
-            )}
-          </Link>
-        );
-      })}
-    </nav>
+        {FILTER_ORDER.map((code) => {
+          const isActive = activeLeague === code;
+          return (
+            <Link
+              key={code}
+              href={buildFilterHref(code, selectedDateKey)}
+              aria-current={isActive ? "page" : undefined}
+              title={LEAGUE_DISPLAY_NAMES[code]}
+              className={`text-filter-tab min-h-8 text-[12px] font-medium min-[360px]:text-[13px] ${
+                isActive ? "text-filter-tab--active" : ""
+              }`}
+            >
+              {LEAGUE_FILTER_LABELS[code]}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <span className="ml-auto shrink-0 whitespace-nowrap text-[12px] font-medium text-[var(--ink-secondary)] tabular-nums min-[360px]:text-[12.5px]">
+        {matchCount} trận
+      </span>
+    </div>
   );
 }

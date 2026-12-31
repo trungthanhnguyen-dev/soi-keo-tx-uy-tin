@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import {
-  DARK_MEDIA_QUERY,
   getNextTheme,
   parseStoredTheme,
   readStoredTheme,
@@ -21,19 +20,11 @@ function getBrowserStorage(): StorageLike | null {
   }
 }
 
-function getSystemPrefersDark(): boolean {
-  try {
-    return window.matchMedia?.(DARK_MEDIA_QUERY).matches ?? false;
-  } catch {
-    return false;
-  }
-}
-
 function getCurrentEffectiveTheme(): Theme {
   const manual = parseStoredTheme(
     document.documentElement.getAttribute("data-theme")
   );
-  return resolveEffectiveTheme(manual, getSystemPrefersDark());
+  return resolveEffectiveTheme(manual);
 }
 
 export function ThemeToggle() {
@@ -43,36 +34,10 @@ export function ThemeToggle() {
     const manual =
       parseStoredTheme(document.documentElement.getAttribute("data-theme")) ??
       readStoredTheme(getBrowserStorage());
+    const effective = resolveEffectiveTheme(manual);
 
-    if (manual) {
-      document.documentElement.setAttribute("data-theme", manual);
-    }
-
-    setTheme(resolveEffectiveTheme(manual, getSystemPrefersDark()));
-
-    let mediaQuery: MediaQueryList | null = null;
-    try {
-      mediaQuery = window.matchMedia?.(DARK_MEDIA_QUERY) ?? null;
-    } catch {
-      mediaQuery = null;
-    }
-    if (!mediaQuery) {
-      return;
-    }
-
-    const handleChange = (event: MediaQueryListEvent) => {
-      const currentManual = parseStoredTheme(
-        document.documentElement.getAttribute("data-theme")
-      );
-      if (!currentManual) {
-        setTheme(resolveEffectiveTheme(null, event.matches));
-      }
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => {
-      mediaQuery?.removeEventListener("change", handleChange);
-    };
+    document.documentElement.setAttribute("data-theme", effective);
+    setTheme(effective);
   }, []);
 
   const handleToggle = () => {
@@ -81,7 +46,7 @@ export function ThemeToggle() {
     root.classList.add("theme-switching");
     root.setAttribute("data-theme", next);
     writeStoredTheme(getBrowserStorage(), next);
-    // Flush styles atomically before re-enabling hover transitions so no element stalls mid-theme
+    // Flush styles atomically before re-enabling transitions so no element stalls mid-theme
     void root.getBoundingClientRect();
     setTheme(next);
     window.requestAnimationFrame(() => {
@@ -92,10 +57,10 @@ export function ThemeToggle() {
   };
 
   const label =
-    theme === "dark"
-      ? "Chuyển sang giao diện sáng"
-      : theme === "light"
-        ? "Chuyển sang giao diện tối"
+    theme === "light"
+      ? "Chuyển sang giao diện tối"
+      : theme === "dark"
+        ? "Chuyển sang giao diện sáng"
         : "Đổi giao diện sáng tối";
 
   return (
@@ -104,14 +69,14 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-label={label}
       title={label}
-      className="theme-toggle-btn inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+      className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-[#F7F6FF]/85 transition-[background-color,border-color,color] duration-150 hover:border-white/30 hover:bg-white/[0.12] hover:text-[#F7F6FF] md:h-9 md:w-9"
     >
       <Sun
-        className="theme-icon-sun h-[18px] w-[18px] shrink-0"
+        className="theme-icon-sun h-4 w-4 shrink-0"
         aria-hidden="true"
       />
       <Moon
-        className="theme-icon-moon h-[18px] w-[18px] shrink-0"
+        className="theme-icon-moon h-4 w-4 shrink-0"
         aria-hidden="true"
       />
     </button>

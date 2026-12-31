@@ -1,15 +1,18 @@
-import { formatPercent } from "@/lib/format";
+import { formatPercent, roundPercentagesToHundred } from "@/lib/format";
 
 interface TwoWayProbabilityBarProps {
   homeLabel: string;
   awayLabel: string;
-  probHome: number;
-  probAway: number;
+  probHome: number | null | undefined;
+  probAway: number | null | undefined;
+  homeColor?: string;
+  awayColor?: string;
   compact?: boolean;
+  wholeNumbers?: boolean;
 }
 
-function clampPercentage(prob: number): number {
-  if (!Number.isFinite(prob) || prob < 0) return 0;
+function clampPercentage(prob: number | null | undefined): number {
+  if (prob == null || !Number.isFinite(prob) || prob < 0) return 0;
   if (prob > 1) return 100;
   return prob * 100;
 }
@@ -19,8 +22,25 @@ export function TwoWayProbabilityBar({
   awayLabel,
   probHome,
   probAway,
+  homeColor,
+  awayColor,
   compact = false,
+  wholeNumbers = false,
 }: TwoWayProbabilityBarProps) {
+  const roundedWhole = wholeNumbers
+    ? roundPercentagesToHundred([probHome, probAway])
+    : null;
+  const homeDisplay = roundedWhole
+    ? roundedWhole[0] != null
+      ? `${roundedWhole[0]}%`
+      : "—"
+    : formatPercent(probHome);
+  const awayDisplay = roundedWhole
+    ? roundedWhole[1] != null
+      ? `${roundedWhole[1]}%`
+      : "—"
+    : formatPercent(probAway);
+
   const homePct = clampPercentage(probHome);
   const awayPct = clampPercentage(probAway);
   const total = homePct + awayPct;
@@ -29,75 +49,59 @@ export function TwoWayProbabilityBar({
   const awayWidth = total > 0 ? (awayPct / total) * 100 : 0;
 
   return (
-    <div className={compact ? "space-y-2" : "space-y-3"}>
-      <div
-        role="img"
-        aria-label={`Xác suất thắng: ${homeLabel} ${formatPercent(probHome)}, ${awayLabel} ${formatPercent(probAway)}`}
-        className={`flex w-full overflow-hidden rounded-full bg-[var(--bg-subtle)] ${
-          compact ? "h-2" : "h-2.5"
-        }`}
-      >
-        <div style={{ width: `${homeWidth}%` }} className="bg-[var(--bar-home)]" />
-        <div style={{ width: `${awayWidth}%` }} className="bg-[var(--bar-away)]" />
+    <div className={compact ? "space-y-1.5" : "space-y-2"}>
+      <div className="grid grid-cols-2 items-end gap-x-2 tabular-nums min-[360px]:items-baseline">
+        <div className="flex min-w-0 flex-col items-start gap-0.5 text-left min-[360px]:flex-row min-[360px]:items-baseline min-[360px]:gap-1.5">
+          <span className="text-[11.5px] font-medium leading-tight text-[var(--ink-secondary)] sm:text-[12.5px] [overflow-wrap:break-word]">
+            {homeLabel}
+          </span>
+          <span
+            className={`whitespace-nowrap font-bold leading-none text-[var(--ink-primary)] ${
+              compact ? "text-sm" : "text-[15px] sm:text-[17px]"
+            }`}
+          >
+            {homeDisplay}
+          </span>
+        </div>
+
+        <div className="flex min-w-0 flex-col items-end gap-0.5 text-right min-[360px]:flex-row min-[360px]:items-baseline min-[360px]:justify-end min-[360px]:gap-1.5">
+          <span className="text-[11.5px] font-medium leading-tight text-[var(--ink-secondary)] sm:text-[12.5px] [overflow-wrap:break-word]">
+            {awayLabel}
+          </span>
+          <span
+            className={`whitespace-nowrap font-bold leading-none text-[var(--ink-primary)] ${
+              compact ? "text-sm" : "text-[15px] sm:text-[17px]"
+            }`}
+          >
+            {awayDisplay}
+          </span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
-        {compact ? (
-          <>
-            <div className="flex flex-wrap items-baseline justify-start gap-x-1 gap-y-0.5 text-xs">
-              <span className="inline-flex items-center gap-1 text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-[var(--bar-home)]"
-                />
-                <span className="[overflow-wrap:break-word]">{homeLabel}</span>
-              </span>
-              <span className="whitespace-nowrap font-semibold text-[var(--ink-primary)]">
-                {formatPercent(probHome)}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-baseline justify-end gap-x-1 gap-y-0.5 text-right text-xs">
-              <span className="inline-flex items-center gap-1 text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-[var(--bar-away)]"
-                />
-                <span className="[overflow-wrap:break-word]">{awayLabel}</span>
-              </span>
-              <span className="whitespace-nowrap font-semibold text-[var(--ink-primary)]">
-                {formatPercent(probAway)}
-              </span>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="flex flex-col items-start gap-1 text-left">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-[var(--bar-home)]"
-                />
-                <span className="[overflow-wrap:break-word]">{homeLabel}</span>
-              </span>
-              <span className="text-lg font-bold leading-tight text-[var(--ink-primary)] sm:text-xl">
-                {formatPercent(probHome)}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-end gap-1 text-right">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-[var(--bar-away)]"
-                />
-                <span className="[overflow-wrap:break-word]">{awayLabel}</span>
-              </span>
-              <span className="text-lg font-bold leading-tight text-[var(--ink-primary)] sm:text-xl">
-                {formatPercent(probAway)}
-              </span>
-            </div>
-          </>
+      <div
+        role="img"
+        aria-label={`Xác suất thắng: ${homeLabel} ${homeDisplay}, ${awayLabel} ${awayDisplay}`}
+        className={`flex w-full gap-[2px] overflow-hidden rounded-full bg-[var(--bg-subtle)] ${
+          compact ? "h-1.5" : "h-[7px]"
+        }`}
+      >
+        {homeWidth > 0 && (
+          <div
+            style={{
+              width: `${homeWidth}%`,
+              ...(homeColor ? { backgroundColor: homeColor } : {}),
+            }}
+            className={`h-full rounded-l-full ${homeColor ? "" : "bg-[var(--bar-home)]"}`}
+          />
+        )}
+        {awayWidth > 0 && (
+          <div
+            style={{
+              width: `${awayWidth}%`,
+              ...(awayColor ? { backgroundColor: awayColor } : {}),
+            }}
+            className={`h-full rounded-r-full ${awayColor ? "" : "bg-[var(--bar-away)]"}`}
+          />
         )}
       </div>
     </div>

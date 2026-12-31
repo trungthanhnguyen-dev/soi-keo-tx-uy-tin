@@ -10,6 +10,8 @@ import {
   getNbaAccuracySummary,
   getNbaEvaluatedHistory,
   getNbaMatchDetail,
+  getNbaMatchesForVietnamDate,
+  getNbaUpcomingMatchDates,
   getNbaUpcomingMatches,
   groupSportMatchesByVietnamDate,
   isMissingSportSchemaError,
@@ -371,5 +373,80 @@ describe("Supabase status handling for sport_* queries", () => {
     const detail = await getNbaMatchDetail("nba:401910945");
     expect(detail.status).toBe("ok");
     expect(detail.data?.home_team_name).toBe("Boston Celtics");
+  });
+
+  it("paginates NBA date discovery and daily fetch cleanly beyond 100 games without losing rows", async () => {
+    const allGames = [
+      ...Array.from({ length: 99 }, (_, idx) => ({
+        ...NBA_SAMPLE_MATCH,
+        id: `nba:${1000 + idx}`,
+        utc_date: `2027-02-${String(1 + Math.floor(idx / 10)).padStart(2, "0")}T12:00:00Z`,
+        predictions: [],
+      })),
+      { ...NBA_SAMPLE_MATCH, id: "nba:2001", utc_date: "2027-02-18T17:30:00Z", predictions: [] },
+      { ...NBA_SAMPLE_MATCH, id: "nba:2002", utc_date: "2027-02-19T02:00:00Z", predictions: [] },
+      { ...NBA_SAMPLE_MATCH, id: "nba:2003", utc_date: "2027-02-19T16:30:00Z", predictions: [] },
+    ];
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue({
+      from: () => {
+        const filters: Array<(r: (typeof allGames)[number]) => boolean> = [];
+        let rangeStart = 0;
+        let rangeEnd = Number.POSITIVE_INFINITY;
+        const builder: Record<string, unknown> = {
+          select: () => builder,
+          eq: (col: string, val: string) => {
+            filters.push((r) => String((r as unknown as Record<string, unknown>)[col]) === val);
+            return builder;
+          },
+          in: (col: string, vals: string[]) => {
+            filters.push((r) => vals.includes(String((r as unknown as Record<string, unknown>)[col])));
+            return builder;
+          },
+          gte: (col: string, val: string) => {
+            const bound = Date.parse(val);
+            filters.push((r) => Date.parse(String((r as unknown as Record<string, unknown>)[col])) >= bound);
+            return builder;
+          },
+          lt: (col: string, val: string) => {
+            const bound = Date.parse(val);
+            filters.push((r) => Date.parse(String((r as unknown as Record<string, unknown>)[col])) < bound);
+            return builder;
+          },
+          order: () => builder,
+          range: (from: number, to: number) => {
+            rangeStart = from;
+            rangeEnd = to;
+            return builder;
+          },
+          then: (
+            resolve: (v: { data: unknown; error: unknown }) => void,
+            reject?: (reason?: unknown) => void
+          ) => {
+            const filtered = allGames
+              .filter((r) => filters.every((fn) => fn(r)))
+              .sort((a, b) => Date.parse(a.utc_date) - Date.parse(b.utc_date) || a.id.localeCompare(b.id));
+            return Promise.resolve({
+              data: filtered.slice(rangeStart, rangeEnd + 1),
+              error: null,
+            }).then(resolve, reject);
+          },
+        };
+        return builder;
+      },
+    } as never);
+
+    const now = new Date("2027-01-31T00:00:00Z");
+    const datesRes = await getNbaUpcomingMatchDates(now);
+    expect(datesRes.status).toBe("ok");
+    expect(datesRes.data).toContain("2027-02-19");
+
+    const dayRes = await getNbaMatchesForVietnamDate("2027-02-19", now);
+    expect(dayRes.status).toBe("ok");
+    expect(dayRes.data.map((g) => g.id)).toEqual([
+      "nba:2001",
+      "nba:2002",
+      "nba:2003",
+    ]);
   });
 });
