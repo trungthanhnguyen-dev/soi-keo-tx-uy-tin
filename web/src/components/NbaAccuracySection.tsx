@@ -22,7 +22,7 @@ interface NbaAccuracySectionProps {
 function HitBadge({ hit }: { hit: boolean | null }) {
   if (hit === true) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-hit)]">
+      <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-hit-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-hit)]">
         <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>Đúng</span>
       </span>
@@ -30,14 +30,14 @@ function HitBadge({ hit }: { hit: boolean | null }) {
   }
   if (hit === false) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-miss-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-miss)]">
+      <span className="inline-flex items-center gap-1 rounded bg-[var(--accent-miss-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-miss)]">
         <X className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span>Sai</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--ink-muted)]">
+    <span className="inline-flex items-center rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)]">
       Chưa chấm
     </span>
   );
@@ -84,7 +84,7 @@ export function NbaAccuracySection({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <section
         aria-label="Tổng hợp độ chính xác NBA"
         className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5"
@@ -92,7 +92,7 @@ export function NbaAccuracySection({
         {summaryCards.map((card, index) => (
           <div
             key={card.label}
-            className={`cobalt-card flex flex-col border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 ${
+            className={`surface-card flex flex-col p-4 ${
               index === summaryCards.length - 1
                 ? "col-span-2 md:col-span-2 lg:col-span-1"
                 : ""
@@ -111,12 +111,12 @@ export function NbaAccuracySection({
         ))}
       </section>
 
-      <section className="cobalt-card overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+      <section className="surface-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-4 py-3.5 sm:px-5">
-          <h2 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
+          <h2 className="text-[14.5px] font-bold text-[var(--ink-primary)] sm:text-[15.5px]">
             20 trận NBA chấm điểm gần nhất
           </h2>
-          <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums">
+          <span className="text-xs font-medium text-[var(--ink-secondary)] tabular-nums">
             Hiển thị {recentRows.length} / {summary.total}
           </span>
         </div>
@@ -124,7 +124,7 @@ export function NbaAccuracySection({
         {recentRows.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <BarChart3
-              className="mx-auto h-8 w-8 text-[var(--ink-muted)]"
+              className="mx-auto h-7 w-7 text-[var(--ink-secondary)]"
               aria-hidden="true"
             />
             <p className="mt-3 text-sm font-semibold text-[var(--ink-primary)]">
@@ -142,9 +142,14 @@ export function NbaAccuracySection({
               {recentRows.map(({ match, prediction }) => {
                 const markets = prediction.markets;
                 const evalDetails = prediction.evaluation_details;
-                const probHome = markets?.moneyline?.prob_home ?? prediction.prob_home;
-                const probAway = markets?.moneyline?.prob_away ?? prediction.prob_away;
-                const hasValidWinner = isValidTwoWayProbabilities(probHome, probAway);
+                const probHome =
+                  markets?.moneyline?.prob_home ?? prediction.prob_home;
+                const probAway =
+                  markets?.moneyline?.prob_away ?? prediction.prob_away;
+                const hasValidWinner = isValidTwoWayProbabilities(
+                  probHome,
+                  probAway
+                );
                 const homeShort = match.home_team_short?.trim() || "Chủ";
                 const awayShort = match.away_team_short?.trim() || "Khách";
                 const winnerLabel = hasValidWinner
@@ -160,21 +165,21 @@ export function NbaAccuracySection({
 
                 return (
                   <article key={prediction.id} className="space-y-3 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink-secondary)]">
+                        <span className="rounded bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink-primary)]">
                           NBA
                         </span>
                         <span className="tabular-nums">
                           {formatVietnamDateTime(match.utc_date)}
                         </span>
                         {otLabel && (
-                          <span className="rounded bg-[var(--accent-pitch-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-pitch)]">
+                          <span className="rounded bg-[var(--accent-lavender-tint)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-lavender)]">
                             {otLabel}
                           </span>
                         )}
                       </div>
-                      <code className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)]">
+                      <code className="rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)]">
                         {prediction.model_version}
                       </code>
                     </div>
@@ -182,11 +187,11 @@ export function NbaAccuracySection({
                     <div className="flex items-start justify-between gap-3">
                       <Link
                         href={`/sports/nba/${toNbaUrlId(match.id)}`}
-                        className="inline-flex min-h-11 min-w-0 flex-1 items-center rounded-lg text-sm font-bold leading-snug text-[var(--ink-primary)] transition-[color] duration-150 hover:text-[var(--accent-pitch)] sm:text-[15px] [overflow-wrap:break-word]"
+                        className="inline-flex min-h-10 min-w-0 flex-1 items-center text-sm font-bold leading-snug text-[var(--ink-primary)] transition-[color] duration-150 hover:text-[var(--accent-lavender)] sm:text-[15px] [overflow-wrap:break-word]"
                       >
                         {match.home_team_name} vs {match.away_team_name}
                       </Link>
-                      <span className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-sm font-bold text-[var(--ink-primary)] tabular-nums">
+                      <span className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1 text-sm font-bold text-[var(--ink-primary)] tabular-nums">
                         {scoreText}
                       </span>
                     </div>
@@ -283,22 +288,22 @@ export function NbaAccuracySection({
                     return (
                       <tr
                         key={prediction.id}
-                        className="transition-[background-color] duration-150 hover:bg-[var(--bg-subtle)]/50"
+                        className="transition-[background-color] duration-150 hover:bg-white/[0.025]"
                       >
                         <td className="py-3.5 pl-5 pr-3">
                           <Link
                             href={`/sports/nba/${toNbaUrlId(match.id)}`}
-                            className="font-bold text-[var(--ink-primary)] transition-[color] duration-150 hover:text-[var(--accent-pitch)] [overflow-wrap:break-word]"
+                            className="font-bold text-[var(--ink-primary)] transition-[color] duration-150 hover:text-[var(--accent-lavender)] [overflow-wrap:break-word]"
                           >
                             {match.home_team_name} vs {match.away_team_name}
                           </Link>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
-                            <span className="rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-secondary)]">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                            <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-primary)]">
                               NBA
                             </span>
                             <span>{formatVietnamDateTime(match.utc_date)}</span>
                             {otLabel && (
-                              <span className="rounded bg-[var(--accent-pitch-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-pitch)]">
+                              <span className="rounded bg-[var(--accent-lavender-tint)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-lavender)]">
                                 {otLabel}
                               </span>
                             )}
@@ -339,7 +344,7 @@ export function NbaAccuracySection({
                           <div className="font-bold text-[var(--ink-primary)]">
                             {formatBrier(prediction.brier_winner)}
                           </div>
-                          <code className="mt-1 inline-block rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)]">
+                          <code className="mt-1 inline-block rounded border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-secondary)]">
                             {prediction.model_version}
                           </code>
                         </td>

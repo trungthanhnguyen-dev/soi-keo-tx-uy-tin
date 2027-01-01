@@ -8,8 +8,10 @@ import {
   formatVietnamDateGroup,
   formatVietnamDateTime,
   formatVietnamTime,
+  formatWholePercent,
   getBinaryPick,
   getTop1x2Pick,
+  roundPercentagesToHundred,
 } from "@/lib/format";
 
 describe("formatPercent", () => {
@@ -26,6 +28,46 @@ describe("formatPercent", () => {
     expect(formatPercent(Number.POSITIVE_INFINITY)).toBe("—");
     expect(formatPercent(-0.1)).toBe("—");
     expect(formatPercent(1.2)).toBe("—");
+  });
+
+  it("formats whole percentages for compact summaries without inventing 0 for missing data", () => {
+    expect(formatWholePercent(0.574)).toBe("57%");
+    expect(formatWholePercent(0.216)).toBe("22%");
+    expect(formatWholePercent(0)).toBe("0%");
+    expect(formatWholePercent(null)).toBe("—");
+    expect(formatWholePercent(undefined)).toBe("—");
+    expect(formatWholePercent(Number.NaN)).toBe("—");
+  });
+
+  it("rounds 1X2 and 2-way probabilities via largest remainder to always sum to 100%", () => {
+    // Naive rounding of 50.66 + 28.56 + 20.78 gave 51 + 29 + 21 = 101%
+    const leedsEverton = roundPercentagesToHundred([0.5066, 0.2856, 0.2078]);
+    expect(leedsEverton).toEqual([51, 28, 21]);
+    expect((leedsEverton[0] ?? 0) + (leedsEverton[1] ?? 0) + (leedsEverton[2] ?? 0)).toBe(100);
+
+    // Naive rounding of 33.4 + 33.3 + 33.3 gives 33 + 33 + 33 = 99%
+    const sum99 = roundPercentagesToHundred([0.334, 0.333, 0.333]);
+    expect(sum99).toEqual([34, 33, 33]);
+    expect((sum99[0] ?? 0) + (sum99[1] ?? 0) + (sum99[2] ?? 0)).toBe(100);
+
+    // Exact equal thirds
+    const equalThirds = roundPercentagesToHundred([1 / 3, 1 / 3, 1 / 3]);
+    expect(equalThirds).toEqual([34, 33, 33]);
+
+    // Contains 0%
+    expect(roundPercentagesToHundred([0.6, 0, 0.4])).toEqual([60, 0, 40]);
+
+    // 2-way NBA probabilities (tie on .5 remainder goes to larger raw value)
+    expect(roundPercentagesToHundred([0.504, 0.496])).toEqual([50, 50]);
+    expect(roundPercentagesToHundred([0.335, 0.665])).toEqual([33, 67]);
+
+    // Missing or invalid entries stay null (never coerced to 0)
+    expect(roundPercentagesToHundred([null, 0.4, 0.6])).toEqual([null, 40, 60]);
+    expect(roundPercentagesToHundred([Number.NaN, undefined, -0.1])).toEqual([
+      null,
+      null,
+      null,
+    ]);
   });
 });
 

@@ -20,7 +20,7 @@ export function SportStatusNotice({
     return (
       <div
         role="status"
-        className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
+        className="surface-card flex items-start gap-3 bg-[var(--accent-warn-soft)] p-4 text-sm text-[var(--accent-warn)]"
       >
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="space-y-1">
@@ -40,7 +40,7 @@ export function SportStatusNotice({
     return (
       <div
         role="status"
-        className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-warn-soft)] p-5 text-sm text-[var(--accent-warn)]"
+        className="surface-card flex items-start gap-3 bg-[var(--accent-warn-soft)] p-5 text-sm text-[var(--accent-warn)]"
       >
         <Database className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="space-y-1.5">
@@ -62,7 +62,7 @@ export function SportStatusNotice({
     return (
       <div
         role="alert"
-        className="cobalt-card flex items-start gap-3 border border-[var(--border-subtle)] bg-[var(--accent-miss-soft)] p-5 text-sm text-[var(--accent-miss)]"
+        className="surface-card flex items-start gap-3 bg-[var(--accent-miss-soft)] p-5 text-sm text-[var(--accent-miss)]"
       >
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="space-y-1.5">
@@ -84,12 +84,12 @@ export function SportStatusNotice({
   }
 
   return (
-    <div className="cobalt-card border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
+    <div className="surface-card px-6 py-12 text-center">
       <Calendar
-        className="mx-auto h-8 w-8 text-[var(--ink-muted)]"
+        className="mx-auto h-7 w-7 text-[var(--ink-secondary)]"
         aria-hidden="true"
       />
-      <h2 className="mt-3 text-base font-semibold text-[var(--ink-primary)]">
+      <h2 className="mt-3 text-[15px] font-semibold text-[var(--ink-primary)]">
         {emptyTitle}
       </h2>
       <p className="mt-1 text-sm text-[var(--ink-secondary)]">

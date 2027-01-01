@@ -76,11 +76,12 @@ describe("theme constants and parsing", () => {
     }
   });
 
-  it("resolves effective theme from manual preference before system preference", () => {
+  it("defaults to dark when no manual choice is saved even if OS prefers light", () => {
     expect(resolveEffectiveTheme("light", true)).toBe("light");
+    expect(resolveEffectiveTheme("light", false)).toBe("light");
     expect(resolveEffectiveTheme("dark", false)).toBe("dark");
     expect(resolveEffectiveTheme(null, true)).toBe("dark");
-    expect(resolveEffectiveTheme(null, false)).toBe("light");
+    expect(resolveEffectiveTheme(null, false)).toBe("dark");
   });
 });
 
@@ -125,12 +126,12 @@ describe("THEME_INIT_SCRIPT", () => {
     expect(runInitScript({ stored: "light" }).dataTheme).toBe("light");
   });
 
-  it("leaves data-theme unset when storage is empty or invalid so OS preference applies", () => {
-    expect(runInitScript({ stored: null }).dataTheme).toBeNull();
-    expect(runInitScript({ stored: "auto" }).dataTheme).toBeNull();
+  it("sets data-theme to dark when storage is empty or invalid to prevent white flash", () => {
+    expect(runInitScript({ stored: null }).dataTheme).toBe("dark");
+    expect(runInitScript({ stored: "auto" }).dataTheme).toBe("dark");
   });
 
-  it("does not throw when localStorage throws during initial load", () => {
-    expect(runInitScript({ throwOnGet: true }).dataTheme).toBeNull();
+  it("falls back to dark without throwing when localStorage throws during initial load", () => {
+    expect(runInitScript({ throwOnGet: true }).dataTheme).toBe("dark");
   });
 });

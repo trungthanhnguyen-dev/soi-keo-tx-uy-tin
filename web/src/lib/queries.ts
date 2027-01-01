@@ -1,3 +1,8 @@
+import {
+  getUtcBoundsForVietnamDate,
+  getVietnamDateKey,
+  parseDateKey,
+} from "@/lib/dates";
 import { formatVietnamDateGroup } from "@/lib/format";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
@@ -14,6 +19,8 @@ import {
 
 const UPCOMING_GRACE_MS = 2 * 60 * 60 * 1000;
 const UPCOMING_MATCH_LIMIT = 100;
+const UPCOMING_PAGE_SIZE = 1000;
+const UPCOMING_MAX_PAGES = 50;
 const ACCURACY_PAGE_SIZE = 1000;
 const ACCURACY_MAX_PAGES = 50;
 
@@ -236,6 +243,146 @@ export async function getUpcomingMatches(
   }
 
   return (data as unknown as RawMatchWithJoins[]).map(mapRawMatch);
+}
+
+/**
+ * Returns all unique Asia/Ho_Chi_Minh calendar dates (YYYY-MM-DD, sorted)
+ * that have upcoming SCHEDULED/TIMED matches, paginating completely so dates
+ * beyond the 100-match horizon are never dropped.
+ */
+export async function getUpcomingMatchDates(
+  leagueCode?: string,
+  now: Date = new Date()
+): Promise<string[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return [];
+  }
+
+  const cutoffIso = new Date(now.getTime() - UPCOMING_GRACE_MS).toISOString();
+  const normalized = normalizeLeagueCode(leagueCode);
+  const dateSet = new Set<string>();
+
+  for (let page = 0; page < UPCOMING_MAX_PAGES; page += 1) {
+    const from = page * UPCOMING_PAGE_SIZE;
+    const to = from + UPCOMING_PAGE_SIZE - 1;
+
+    let query = supabase
+      .from("matches")
+      .select("id, utc_date")
+      .in("status", ["SCHEDULED", "TIMED"])
+      .gte("utc_date", cutoffIso)
+      .order("utc_date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to);
+
+    if (normalized) {
+      query = query.eq("league_code", normalized);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      console.error("[queries] getUpcomingMatchDates failed:", error.message);
+      throw new Error(`Không thể tải danh sách ngày thi đấu từ Supabase: ${error.message}`);
+    }
+
+    const batch = (data as unknown as Array<{ id: number; utc_date: string }> | null) ?? [];
+    for (const row of batch) {
+      const key = getVietnamDateKey(row.utc_date);
+      if (key) {
+        dateSet.add(key);
+      }
+    }
+
+    if (batch.length < UPCOMING_PAGE_SIZE) {
+      break;
+    }
+  }
+
+  return [...dateSet].sort();
+}
+
+/**
+ * Fetches ALL upcoming SCHEDULED/TIMED matches falling on a specific
+ * Asia/Ho_Chi_Minh calendar date, paginating cleanly and deduplicating by id.
+ * When `now` is provided, preserves the same upcoming cutoff (now - 2h) as
+ * getUpcomingMatches so past matches are excluded consistently.
+ */
+export async function getMatchesForVietnamDate(
+  rawDateKey: string,
+  leagueCode?: string,
+  now?: Date
+): Promise<MatchWithPrediction[]> {
+  const dateKey = parseDateKey(rawDateKey);
+  if (!dateKey) {
+    return [];
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return [];
+  }
+
+  const { startIso, endIso } = getUtcBoundsForVietnamDate(dateKey);
+  let effectiveStartIso = startIso;
+  if (now) {
+    const cutoffMs = now.getTime() - UPCOMING_GRACE_MS;
+    const startMs = Date.parse(startIso);
+    const endMs = Date.parse(endIso);
+    if (cutoffMs >= endMs) {
+      return [];
+    }
+    if (cutoffMs > startMs) {
+      effectiveStartIso = new Date(cutoffMs).toISOString();
+    }
+  }
+
+  const normalized = normalizeLeagueCode(leagueCode);
+  const byId = new Map<number, MatchWithPrediction>();
+
+  for (let page = 0; page < UPCOMING_MAX_PAGES; page += 1) {
+    const from = page * UPCOMING_PAGE_SIZE;
+    const to = from + UPCOMING_PAGE_SIZE - 1;
+
+    let query = supabase
+      .from("matches")
+      .select("*, league:leagues(*), predictions(*)")
+      .in("status", ["SCHEDULED", "TIMED"])
+      .gte("utc_date", effectiveStartIso)
+      .lt("utc_date", endIso)
+      .order("utc_date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to);
+
+    if (normalized) {
+      query = query.eq("league_code", normalized);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      console.error("[queries] getMatchesForVietnamDate failed:", error.message);
+      throw new Error(`Không thể tải lịch thi đấu theo ngày từ Supabase: ${error.message}`);
+    }
+
+    const batch = (data as unknown as RawMatchWithJoins[] | null) ?? [];
+    for (const raw of batch) {
+      const mapped = mapRawMatch(raw);
+      byId.set(mapped.id, mapped);
+    }
+
+    if (batch.length < UPCOMING_PAGE_SIZE) {
+      break;
+    }
+  }
+
+  return [...byId.values()].sort((a, b) => {
+    const ta = Date.parse(a.utc_date);
+    const tb = Date.parse(b.utc_date);
+    const va = Number.isFinite(ta) ? ta : 0;
+    const vb = Number.isFinite(tb) ? tb : 0;
+    if (va !== vb) return va - vb;
+    return a.id - b.id;
+  });
 }
 
 export async function getMatchDetail(

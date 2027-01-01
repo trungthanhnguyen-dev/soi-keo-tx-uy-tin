@@ -1,3 +1,8 @@
+import {
+  getUtcBoundsForVietnamDate,
+  getVietnamDateKey,
+  parseDateKey,
+} from "@/lib/dates";
 import { formatVietnamDateGroup } from "@/lib/format";
 import { getSupabaseClient } from "@/lib/supabase";
 import type {
@@ -21,6 +26,8 @@ import type {
 const NBA_LEAGUE_CODE = "NBA";
 const NBA_UPCOMING_GRACE_MS = 3 * 60 * 60 * 1000;
 const NBA_UPCOMING_LIMIT = 100;
+const NBA_PAGE_SIZE = 1000;
+const NBA_MAX_PAGES = 50;
 const NBA_ACCURACY_PAGE_SIZE = 1000;
 const NBA_ACCURACY_MAX_PAGES = 50;
 const TWO_WAY_SUM_TOLERANCE = 1e-4;
@@ -491,6 +498,144 @@ export async function getNbaUpcomingMatches(
       status: "ok",
       data: rows.map(mapRawSportMatch),
     };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Lỗi kết nối Supabase";
+    return { status: "error", data: [], errorMessage: message };
+  }
+}
+
+/**
+ * Returns all unique Asia/Ho_Chi_Minh dates (sorted) that have upcoming NBA
+ * SCHEDULED/IN_PLAY games, paginating past the 100-game horizon.
+ */
+export async function getNbaUpcomingMatchDates(
+  now: Date = new Date()
+): Promise<SportQueryResult<string[]>> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { status: "unconfigured", data: [] };
+  }
+
+  const cutoffIso = new Date(now.getTime() - NBA_UPCOMING_GRACE_MS).toISOString();
+  const dateSet = new Set<string>();
+
+  try {
+    for (let page = 0; page < NBA_MAX_PAGES; page += 1) {
+      const from = page * NBA_PAGE_SIZE;
+      const to = from + NBA_PAGE_SIZE - 1;
+
+      const { data, error } = await supabase
+        .from("sport_matches")
+        .select("id, utc_date")
+        .eq("league_code", NBA_LEAGUE_CODE)
+        .in("status", ["SCHEDULED", "IN_PLAY"])
+        .gte("utc_date", cutoffIso)
+        .order("utc_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to);
+
+      if (error) {
+        return classifySupabaseError(error, []);
+      }
+
+      const batch = (data as unknown as Array<{ id: string; utc_date: string }> | null) ?? [];
+      for (const row of batch) {
+        const key = getVietnamDateKey(row.utc_date);
+        if (key) {
+          dateSet.add(key);
+        }
+      }
+
+      if (batch.length < NBA_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    return {
+      status: "ok",
+      data: [...dateSet].sort(),
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Lỗi kết nối Supabase";
+    return { status: "error", data: [], errorMessage: message };
+  }
+}
+
+/**
+ * Fetches ALL upcoming/live NBA games falling on a specific Asia/Ho_Chi_Minh
+ * calendar date, preserving the 3-hour grace cutoff and deduplicating by id.
+ */
+export async function getNbaMatchesForVietnamDate(
+  rawDateKey: string,
+  now?: Date
+): Promise<SportQueryResult<NbaMatchWithPrediction[]>> {
+  const dateKey = parseDateKey(rawDateKey);
+  if (!dateKey) {
+    return { status: "ok", data: [] };
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { status: "unconfigured", data: [] };
+  }
+
+  const { startIso, endIso } = getUtcBoundsForVietnamDate(dateKey);
+  let effectiveStartIso = startIso;
+  if (now) {
+    const cutoffMs = now.getTime() - NBA_UPCOMING_GRACE_MS;
+    const startMs = Date.parse(startIso);
+    const endMs = Date.parse(endIso);
+    if (cutoffMs >= endMs) {
+      return { status: "ok", data: [] };
+    }
+    if (cutoffMs > startMs) {
+      effectiveStartIso = new Date(cutoffMs).toISOString();
+    }
+  }
+
+  const byId = new Map<string, NbaMatchWithPrediction>();
+
+  try {
+    for (let page = 0; page < NBA_MAX_PAGES; page += 1) {
+      const from = page * NBA_PAGE_SIZE;
+      const to = from + NBA_PAGE_SIZE - 1;
+
+      const { data, error } = await supabase
+        .from("sport_matches")
+        .select("*, league:sport_leagues(*), predictions:sport_predictions(*)")
+        .eq("league_code", NBA_LEAGUE_CODE)
+        .in("status", ["SCHEDULED", "IN_PLAY"])
+        .gte("utc_date", effectiveStartIso)
+        .lt("utc_date", endIso)
+        .order("utc_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to);
+
+      if (error) {
+        return classifySupabaseError(error, []);
+      }
+
+      const batch = (data as unknown as RawSportMatchWithJoins[] | null) ?? [];
+      for (const raw of batch) {
+        const mapped = mapRawSportMatch(raw);
+        byId.set(mapped.id, mapped);
+      }
+
+      if (batch.length < NBA_PAGE_SIZE) {
+        break;
+      }
+    }
+
+    const rows = [...byId.values()].sort((a, b) => {
+      const ta = Date.parse(a.utc_date);
+      const tb = Date.parse(b.utc_date);
+      const va = Number.isFinite(ta) ? ta : 0;
+      const vb = Number.isFinite(tb) ? tb : 0;
+      if (va !== vb) return va - vb;
+      return a.id.localeCompare(b.id);
+    });
+
+    return { status: "ok", data: rows };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Lỗi kết nối Supabase";
     return { status: "error", data: [], errorMessage: message };

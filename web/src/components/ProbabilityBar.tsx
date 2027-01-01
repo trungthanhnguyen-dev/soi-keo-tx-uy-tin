@@ -1,14 +1,19 @@
-import { formatPercent } from "@/lib/format";
+import { formatPercent, roundPercentagesToHundred } from "@/lib/format";
 
 interface ProbabilityBarProps {
-  probHome: number;
-  probDraw: number;
-  probAway: number;
+  probHome: number | null | undefined;
+  probDraw: number | null | undefined;
+  probAway: number | null | undefined;
+  homeColor?: string;
+  awayColor?: string;
+  drawColor?: string;
   compact?: boolean;
+  labelStyle?: "short" | "full";
+  wholeNumbers?: boolean;
 }
 
-function clampPercentage(prob: number): number {
-  if (!Number.isFinite(prob) || prob < 0) return 0;
+function clampPercentage(prob: number | null | undefined): number {
+  if (prob == null || !Number.isFinite(prob) || prob < 0) return 0;
   if (prob > 1) return 100;
   return prob * 100;
 }
@@ -17,8 +22,22 @@ export function ProbabilityBar({
   probHome,
   probDraw,
   probAway,
+  homeColor,
+  awayColor,
+  drawColor,
   compact = false,
+  labelStyle = "short",
+  wholeNumbers = false,
 }: ProbabilityBarProps) {
+  const roundedWhole = wholeNumbers
+    ? roundPercentagesToHundred([probHome, probDraw, probAway])
+    : null;
+  const displayLabels = [
+    roundedWhole ? (roundedWhole[0] != null ? `${roundedWhole[0]}%` : "—") : formatPercent(probHome),
+    roundedWhole ? (roundedWhole[1] != null ? `${roundedWhole[1]}%` : "—") : formatPercent(probDraw),
+    roundedWhole ? (roundedWhole[2] != null ? `${roundedWhole[2]}%` : "—") : formatPercent(probAway),
+  ] as const;
+
   const homePct = clampPercentage(probHome);
   const drawPct = clampPercentage(probDraw);
   const awayPct = clampPercentage(probAway);
@@ -31,86 +50,83 @@ export function ProbabilityBar({
   const segments = [
     {
       key: "home",
-      label: "Chủ",
-      prob: probHome,
+      label: labelStyle === "full" ? "Chủ thắng" : "Chủ",
+      display: displayLabels[0],
       width: homeWidth,
-      colorClass: "bg-[var(--bar-home)]",
-      alignClass: "items-start text-left",
-      inlineAlignClass: "justify-start",
+      bgStyle: homeColor ? { backgroundColor: homeColor } : undefined,
+      bgClass: homeColor ? "" : "bg-[var(--bar-home)]",
+      colAlignWhole: "items-start text-left min-[360px]:justify-start",
+      colAlignDecimal: "items-start text-left @min-[420px]:justify-start",
     },
     {
       key: "draw",
       label: "Hòa",
-      prob: probDraw,
+      display: displayLabels[1],
       width: drawWidth,
-      colorClass: "bg-[var(--bar-draw)]",
-      alignClass: "items-center text-center",
-      inlineAlignClass: "justify-center",
+      bgStyle: drawColor ? { backgroundColor: drawColor } : undefined,
+      bgClass: drawColor ? "" : "bg-[var(--bar-draw)]",
+      colAlignWhole: "items-center text-center min-[360px]:justify-center",
+      colAlignDecimal: "items-center text-center @min-[420px]:justify-center",
     },
     {
       key: "away",
-      label: "Khách",
-      prob: probAway,
+      label: labelStyle === "full" ? "Khách thắng" : "Khách",
+      display: displayLabels[2],
       width: awayWidth,
-      colorClass: "bg-[var(--bar-away)]",
-      alignClass: "items-end text-right",
-      inlineAlignClass: "justify-end",
+      bgStyle: awayColor ? { backgroundColor: awayColor } : undefined,
+      bgClass: awayColor ? "" : "bg-[var(--bar-away)]",
+      colAlignWhole: "items-end text-right min-[360px]:justify-end",
+      colAlignDecimal: "items-end text-right @min-[420px]:justify-end",
     },
   ] as const;
 
+  const gridClass = wholeNumbers
+    ? "grid grid-cols-3 items-end gap-x-1.5 tabular-nums min-[360px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[360px]:items-baseline min-[360px]:gap-x-2"
+    : "grid grid-cols-3 items-end gap-x-2 tabular-nums @min-[420px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @min-[420px]:items-baseline @min-[420px]:gap-x-3";
+
+  const itemLayoutClass = wholeNumbers
+    ? "flex min-w-0 flex-col gap-0.5 min-[360px]:flex-row min-[360px]:items-baseline min-[360px]:gap-1.5"
+    : "flex min-w-0 flex-col gap-0.5 @min-[420px]:flex-row @min-[420px]:items-baseline @min-[420px]:gap-1.5";
+
   return (
-    <div className={compact ? "space-y-2" : "space-y-3"}>
-      <div
-        role="img"
-        aria-label={`Xác suất 1X2: Chủ ${formatPercent(probHome)}, Hòa ${formatPercent(probDraw)}, Khách ${formatPercent(probAway)}`}
-        className={`flex w-full overflow-hidden rounded-full bg-[var(--bg-subtle)] ${
-          compact ? "h-2" : "h-2.5"
-        }`}
-      >
+    <div className={`@container ${compact ? "space-y-1.5" : "space-y-2"}`}>
+      <div className={gridClass}>
         {segments.map((seg) => (
           <div
             key={seg.key}
-            style={{ width: `${seg.width}%` }}
-            className={seg.colorClass}
-          />
+            className={`${itemLayoutClass} ${
+              wholeNumbers ? seg.colAlignWhole : seg.colAlignDecimal
+            }`}
+          >
+            <span className="whitespace-nowrap text-[11.5px] font-medium leading-tight text-[var(--ink-secondary)] sm:text-[12.5px]">
+              {seg.label}
+            </span>
+            <span
+              className={`whitespace-nowrap font-bold leading-none text-[var(--ink-primary)] ${
+                compact ? "text-sm" : "text-[15px] sm:text-[17px]"
+              }`}
+            >
+              {seg.display}
+            </span>
+          </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-3 gap-x-2 gap-y-1 tabular-nums">
+      <div
+        role="img"
+        aria-label={`Xác suất 1X2: Chủ thắng ${displayLabels[0]}, Hòa ${displayLabels[1]}, Khách thắng ${displayLabels[2]}`}
+        className={`flex w-full gap-[2px] overflow-hidden rounded-full bg-[var(--bg-subtle)] ${
+          compact ? "h-1.5" : "h-[7px]"
+        }`}
+      >
         {segments.map((seg) =>
-          compact ? (
+          seg.width > 0 ? (
             <div
               key={seg.key}
-              className={`flex flex-wrap items-baseline gap-x-1 gap-y-0.5 text-xs ${seg.inlineAlignClass}`}
-            >
-              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${seg.colorClass}`}
-                />
-                <span>{seg.label}</span>
-              </span>
-              <span className="whitespace-nowrap font-semibold text-[var(--ink-primary)]">
-                {formatPercent(seg.prob)}
-              </span>
-            </div>
-          ) : (
-            <div
-              key={seg.key}
-              className={`flex flex-col gap-1 ${seg.alignClass}`}
-            >
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-[var(--ink-secondary)]">
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${seg.colorClass}`}
-                />
-                <span>{seg.label}</span>
-              </span>
-              <span className="text-base font-bold leading-tight text-[var(--ink-primary)] sm:text-xl">
-                {formatPercent(seg.prob)}
-              </span>
-            </div>
-          )
+              style={{ width: `${seg.width}%`, ...seg.bgStyle }}
+              className={`h-full first:rounded-l-full last:rounded-r-full ${seg.bgClass}`}
+            />
+          ) : null
         )}
       </div>
     </div>

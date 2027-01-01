@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { needsDarkCrestBacking } from "@/lib/team-colors";
 
 export interface TeamCrestProps {
   name: string;
   src: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   tone?: "default" | "overlay";
 }
 
@@ -16,47 +17,60 @@ export function TeamCrest({
   tone = "default",
 }: TeamCrestProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const normalizedSrc = src?.trim() || null;
+  const darkBacking = tone !== "overlay" && needsDarkCrestBacking(name);
+  const isLoaded = normalizedSrc !== null && loadedSrc === normalizedSrc;
 
   useEffect(() => {
     const img = imgRef.current;
-    if (
-      normalizedSrc &&
-      img &&
-      img.complete &&
-      img.naturalWidth === 0
-    ) {
-      setFailedSrc(normalizedSrc);
+    if (!normalizedSrc || !img) return;
+    if (img.complete) {
+      if (img.naturalWidth === 0) {
+        setFailedSrc(normalizedSrc);
+      } else {
+        setLoadedSrc(normalizedSrc);
+      }
     }
   }, [normalizedSrc]);
 
   const sizeClasses =
     size === "lg"
-      ? "h-12 w-12 text-base sm:h-14 sm:w-14 sm:text-lg"
+      ? "h-11 w-11 text-sm md:h-11 md:w-11 md:text-base"
       : size === "md"
-        ? "h-8 w-8 text-xs"
-        : "h-6 w-6 text-[11px]";
-  const dimension = size === "lg" ? 56 : size === "md" ? 32 : 24;
+        ? "h-9 w-9 text-xs"
+        : size === "xs"
+          ? "h-[26px] w-[26px] text-[10.5px]"
+          : "h-8 w-8 text-[11px]";
+  const dimension =
+    size === "lg" ? 44 : size === "md" ? 36 : size === "xs" ? 26 : 32;
 
   const fallbackToneClasses =
     tone === "overlay"
-      ? "border-white/25 bg-white/15 text-[#F6F9FF]"
+      ? "border-white/25 bg-white/15 text-[#F7F6FF]"
       : "border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]";
 
   if (normalizedSrc && failedSrc !== normalizedSrc) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        ref={imgRef}
-        src={normalizedSrc}
-        alt=""
-        width={dimension}
-        height={dimension}
-        decoding="async"
-        onError={() => setFailedSrc(normalizedSrc)}
-        className={`${sizeClasses} shrink-0 object-contain`}
-      />
+      <span
+        className={`inline-flex shrink-0 items-center justify-center ${sizeClasses} ${
+          darkBacking && isLoaded ? "crest-plate-dark" : ""
+        }`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={imgRef}
+          src={normalizedSrc}
+          alt=""
+          width={dimension}
+          height={dimension}
+          decoding="async"
+          onLoad={() => setLoadedSrc(normalizedSrc)}
+          onError={() => setFailedSrc(normalizedSrc)}
+          className="h-full w-full object-contain"
+        />
+      </span>
     );
   }
 

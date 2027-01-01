@@ -4,6 +4,8 @@ import {
   getAccuracySummary,
   getEvaluatedHistory,
   getMatchDetail,
+  getMatchesForVietnamDate,
+  getUpcomingMatchDates,
   getUpcomingMatches,
   groupMatchesByVietnamDate,
   normalizeLeagueCode,
@@ -256,6 +258,7 @@ describe("Supabase query execution, filters, mapping, and error handling", () =>
       "in",
       "eq",
       "gte",
+      "lt",
       "not",
       "order",
       "limit",
@@ -422,5 +425,147 @@ describe("Supabase query execution, filters, mapping, and error handling", () =>
     expect(summary.hitOver25Rate).toBeCloseTo(1001 / 1002, 6);
     expect(summary.hitBttsRate).toBeCloseTo(2 / 1002, 6);
     expect(callIndex).toBe(2);
+  });
+
+  it("returns all 3 matches on 2027-02-19 VN even when 99 earlier scheduled matches exist (102 total, unfiltered and league-filtered)", async () => {
+    const makeRow = (id: number, utcDate: string, leagueCode: "PL" | "PD" = "PL") => ({
+      id,
+      league_code: leagueCode,
+      season: 2026,
+      matchday: 25,
+      utc_date: utcDate,
+      status: "SCHEDULED",
+      home_team_id: id * 10 + 1,
+      home_team_name: `Home ${id}`,
+      home_team_crest: null,
+      away_team_id: id * 10 + 2,
+      away_team_name: `Away ${id}`,
+      away_team_crest: null,
+      home_goals: null,
+      away_goals: null,
+      updated_at: "2026-12-31T00:00:00Z",
+      league: { code: leagueCode, name: leagueCode, country: "", emblem_url: null },
+      predictions: [],
+    });
+
+    const allRows = [
+      // 99 matches before 2027-02-19 00:00 VN (= 2027-02-18T17:00:00Z)
+      ...Array.from({ length: 99 }, (_, idx) => {
+        const day = 1 + Math.floor(idx / 10);
+        const utc = `2027-02-${String(day).padStart(2, "0")}T12:00:00Z`;
+        return makeRow(idx + 1, utc, idx % 2 === 0 ? "PL" : "PD");
+      }),
+      // 3 matches on 2027-02-19 VN (spanning UTC midnight boundary)
+      makeRow(100, "2027-02-18T17:30:00Z", "PL"), // 00:30 VN 19/02
+      makeRow(101, "2027-02-19T12:00:00Z", "PL"), // 19:00 VN 19/02
+      makeRow(102, "2027-02-19T16:45:00Z", "PD"), // 23:45 VN 19/02
+      // 1 match on 2027-02-20 VN (must NOT leak into 19/02)
+      makeRow(103, "2027-02-19T17:00:00Z", "PL"), // 00:00 VN 20/02
+    ];
+
+    const createFilterableClient = () => ({
+      from: () => {
+        const filters: Array<(row: (typeof allRows)[number]) => boolean> = [];
+        let rangeStart = 0;
+        let rangeEnd = Number.POSITIVE_INFINITY;
+        const execute = () => {
+          const filtered = allRows
+            .filter((r) => filters.every((fn) => fn(r)))
+            .sort((a, b) => Date.parse(a.utc_date) - Date.parse(b.utc_date) || a.id - b.id);
+          return { data: filtered.slice(rangeStart, rangeEnd + 1), error: null };
+        };
+        const builder: Record<string, unknown> = {
+          select: () => builder,
+          in: (col: string, vals: string[]) => {
+            filters.push((r) => vals.includes(String((r as Record<string, unknown>)[col])));
+            return builder;
+          },
+          eq: (col: string, val: string) => {
+            filters.push((r) => String((r as Record<string, unknown>)[col]) === val);
+            return builder;
+          },
+          gte: (col: string, val: string) => {
+            const bound = Date.parse(val);
+            filters.push((r) => Date.parse(String((r as Record<string, unknown>)[col])) >= bound);
+            return builder;
+          },
+          lt: (col: string, val: string) => {
+            const bound = Date.parse(val);
+            filters.push((r) => Date.parse(String((r as Record<string, unknown>)[col])) < bound);
+            return builder;
+          },
+          order: () => builder,
+          range: (from: number, to: number) => {
+            rangeStart = from;
+            rangeEnd = to;
+            return builder;
+          },
+          then: (
+            resolve: (v: { data: unknown; error: unknown }) => void,
+            reject?: (reason?: unknown) => void
+          ) => Promise.resolve(execute()).then(resolve, reject),
+        };
+        return builder;
+      },
+    });
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue(
+      createFilterableClient() as never
+    );
+
+    const now = new Date("2027-01-31T00:00:00Z");
+    const datesAll = await getUpcomingMatchDates(undefined, now);
+    expect(datesAll).toContain("2027-02-19");
+    expect(datesAll).toContain("2027-02-20");
+
+    const dayAll = await getMatchesForVietnamDate("2027-02-19", undefined, now);
+    expect(dayAll.map((m) => m.id)).toEqual([100, 101, 102]);
+
+    const dayPl = await getMatchesForVietnamDate("2027-02-19", "PL", now);
+    expect(dayPl.map((m) => m.id)).toEqual([100, 101]);
+
+    // Empty day & past cutoff guard
+    expect(await getMatchesForVietnamDate("2027-02-28", undefined, now)).toEqual([]);
+    expect(await getMatchesForVietnamDate("2027-01-01", undefined, now)).toEqual([]);
+  });
+
+  it("paginates getUpcomingMatchDates and getMatchesForVietnamDate beyond 1000 rows without duplicates", async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({
+      id: i + 1,
+      league_code: "PL",
+      season: 2026,
+      matchday: 20,
+      utc_date: "2027-02-28T18:00:00Z", // 01:00 VN 2027-03-01 (month-end rollover!)
+      status: "SCHEDULED",
+      home_team_id: 1,
+      home_team_name: "Home",
+      home_team_crest: null,
+      away_team_id: 2,
+      away_team_name: "Away",
+      away_team_crest: null,
+      home_goals: null,
+      away_goals: null,
+      updated_at: "2026-12-31T00:00:00Z",
+      league: null,
+      predictions: [],
+    }));
+    const page2 = [
+      // Duplicate id 1000 from concurrent shift must be deduplicated
+      page1[999],
+      { ...page1[0], id: 1001, utc_date: "2027-03-01T10:00:00Z" },
+    ];
+    let callIdx = 0;
+
+    vi.spyOn(supabaseModule, "getSupabaseClient").mockReturnValue({
+      from: () => {
+        const res = callIdx === 0 ? { data: page1, error: null } : { data: page2, error: null };
+        callIdx += 1;
+        return createBuilder(res).builder;
+      },
+    } as never);
+
+    const rows = await getMatchesForVietnamDate("2027-03-01");
+    expect(rows).toHaveLength(1001);
+    expect(callIdx).toBe(2);
   });
 });

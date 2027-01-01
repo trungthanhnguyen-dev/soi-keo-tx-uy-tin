@@ -24,6 +24,22 @@ export const LEAGUE_DISPLAY_NAMES: Record<LeagueCode, string> = {
   FL1: "Ligue 1",
 };
 
+export const LEAGUE_FILTER_LABELS: Record<LeagueCode, string> = {
+  PL: "Anh",
+  PD: "Tây Ban Nha",
+  SA: "Ý",
+  BL1: "Đức",
+  FL1: "Pháp",
+};
+
+export const LEAGUE_OFFICIAL_NAMES: Record<LeagueCode, string> = {
+  PL: "Premier League",
+  PD: "La Liga",
+  SA: "Serie A",
+  BL1: "Bundesliga",
+  FL1: "Ligue 1",
+};
+
 export interface League {
   code: LeagueCode;
   name: string;
